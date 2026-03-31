@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="RideVasil.Domain/RideVasil.Domain.csproj" />
+  <Project Path="RideVasil.Repository/RideVasil.Repositories.csproj" />
+  <Project Path="RideVasil.Services/RideVasil.Services.csproj" />
+  <Project Path="RideVasil.Web/RideVasil.Web.csproj" />
+</Solution>

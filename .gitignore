@@ -1,0 +1,20 @@
+# Node
+node_modules
+dist
+build
+
+# .NET
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Environment
+.env
+
+# OS
+.DS_Store
+Thumbs.db

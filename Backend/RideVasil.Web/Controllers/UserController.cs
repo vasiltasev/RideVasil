@@ -1,0 +1,106 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity.Data;
+using Microsoft.AspNetCore.Mvc;
+using RideVasil.Services.DTOs.Users;
+using RideVasil.Services.Interfaces;
+using System.Security.Claims;
+
+namespace RideVasil.Web.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class UsersController : ControllerBase
+    {
+        private readonly IUserService _userService;
+
+        public UsersController(IUserService userService)
+        {
+            _userService = userService;
+        }
+
+        // POST: api/users/register
+        [HttpPost("register")]
+        public async Task<ActionResult<UserResponse>> Register([FromBody] UserRegisterRequest request)
+        {
+            await _userService.RegisterAsync(request);
+
+            var user = await _userService.GetByEmailAsync(request.Email);
+
+            return Ok(user);
+        }
+
+
+
+        // POST: api/users/login
+        [HttpPost("login")]
+        public async Task<ActionResult<LoginResponse>> Login([FromBody] UserLoginRequest request)
+        {
+            var response = await _userService.LoginAsync(request);
+
+            if (response == null)
+                return Unauthorized("Invalid credentials");
+
+            return Ok(response);
+        }
+
+        [HttpPost("upload-profile-picture")]
+        public async Task<IActionResult> UploadProfilePicture(IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+                return BadRequest("File is required");
+
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+
+            var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
+
+            if (!Directory.Exists(uploadsFolder))
+                Directory.CreateDirectory(uploadsFolder);
+
+            var fileName = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
+            var filePath = Path.Combine(uploadsFolder, fileName);
+
+            using var stream = new FileStream(filePath, FileMode.Create);
+            await file.CopyToAsync(stream);
+
+            var url = $"/uploads/{fileName}";
+
+            await _userService.UpdateProfilePictureAsync(userId, url);
+
+            return Ok(new { profilePictureUrl = url });
+        }
+
+        [HttpGet("me")]
+        public async Task<IActionResult> GetCurrentUser()
+        {
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var user = await _userService.GetByIdAsync(userId);
+
+            return Ok(user);
+        }
+
+        [Authorize]
+        [HttpPut("change-password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+        {
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            await _userService.ChangePasswordAsync(userId, request);
+
+            return Ok();
+        }
+
+        // GET: api/users/{id}
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetById(Guid id)
+        {
+            var user = await _userService.GetByIdAsync(id);
+
+            if (user == null)
+                return NotFound();
+
+            return Ok(user);
+        }
+    }
+}
