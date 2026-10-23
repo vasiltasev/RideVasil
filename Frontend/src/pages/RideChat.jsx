@@ -9,21 +9,23 @@ export default function RideChat() {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
 
+  const [refreshKey, setRefreshKey] = useState(0);
+
   useEffect(() => {
+    const fetchMessages = async () => {
+      try {
+        const res = await api.get(`/rides/${rideId}/messages`);
+        setMessages(res.data || []);
+      } catch (err) {
+        console.error("CHAT LOAD ERROR", err);
+      }
+    };
+
     fetchMessages();
 
     const interval = setInterval(fetchMessages, 4000);
     return () => clearInterval(interval);
-  }, []);
-
-  const fetchMessages = async () => {
-    try {
-      const res = await api.get(`/rides/${rideId}/messages`);
-      setMessages(res.data || []);
-    } catch (err) {
-      console.error("CHAT LOAD ERROR", err);
-    }
-  };
+  }, [rideId, refreshKey]);
 
   const sendMessage = async () => {
     if (!text.trim()) return;
@@ -34,7 +36,7 @@ export default function RideChat() {
       });
 
       setText("");
-      fetchMessages();
+      setRefreshKey(k => k + 1);
     } catch (err) {
       console.error("SEND MESSAGE ERROR", err);
     }

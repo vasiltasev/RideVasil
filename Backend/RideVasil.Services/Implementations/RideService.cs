@@ -200,6 +200,14 @@ namespace RideVasil.Services.Implementations
         {
             var rides = await _rideRepository.GetCompletedRidesForUserAsync(userId);
 
+            var driverRatings = new Dictionary<Guid, double>();
+
+            foreach (var driverId in rides.Select(r => r.DriverId).Distinct())
+            {
+                driverRatings[driverId] = await _ratingService
+                    .GetAverageForUserAsync(driverId);
+            }
+
             return rides.Select(r =>
             {
                 var myRequest = r.RideRequests
@@ -220,7 +228,7 @@ namespace RideVasil.Services.Implementations
                     DepartureTime = r.DepartureTime,
                     Status = r.Status,
 
-                    DriverRating = (double)r.Driver.AverageRating,
+                    DriverRating = driverRatings[r.DriverId],
                     AvailableSeats = r.AvailableSeats,
                     PricePerSeat = r.PricePerSeat,
                     Notes = r.Notes,
@@ -613,14 +621,15 @@ namespace RideVasil.Services.Implementations
         public async Task<RideResponse> GetByIdAsync(Guid rideId, Guid userId)
         {
             var ride = await _rideRepository.GetByIdAsync(rideId);
+
+            if (ride == null)
+                throw new NotFoundException("Ride not found");
+
             var driver = await _userRepository.GetByIdAsync(ride.DriverId);
             var request = await _rideRequestRepository
             .GetByRideAndPassengerAsync(rideId, userId);
 
             RideRequestStatus? myStatus = request?.Status;
-
-            if (ride == null)
-                throw new NotFoundException("Ride not found");
 
             var driverRating = await _ratingService
                 .GetAverageForUserAsync(ride.DriverId);

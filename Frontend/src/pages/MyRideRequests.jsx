@@ -22,12 +22,12 @@ function MyRideRequests() {
 
       const allRequests = res.data || [];
 
-      // only keep pending
       const pending = allRequests.filter(r => r.status === 0);
 
       setRequests(pending);
 
     } catch (err) {
+
       console.error("FETCH ERROR:", err);
 
       if (err.response?.status === 401)
@@ -45,7 +45,6 @@ function MyRideRequests() {
 
       await api.post(`/RideRequests/${requestId}/cancel`);
 
-      // remove cancelled request from list
       setRequests(prev =>
         prev.filter(r => r.id !== requestId)
       );
@@ -78,7 +77,9 @@ function MyRideRequests() {
     return (
       <>
         <Navbar />
-        <p style={{ padding: "30px" }}>Loading requests...</p>
+        <div style={page}>
+          <p>Loading requests...</p>
+        </div>
       </>
     );
 
@@ -86,177 +87,247 @@ function MyRideRequests() {
     <>
       <Navbar />
 
-      <div style={{ padding: "30px" }}>
-        <h2>My Ride Requests</h2>
+      <div style={page}>
+        <div style={container}>
 
-        {error && (
-          <p style={{ color: "red" }}>{error}</p>
-        )}
+          <h2 style={title}>My Ride Requests</h2>
 
-        {requests.length === 0 ? (
-          <p>No pending ride requests.</p>
-        ) : (
-          <div style={{ marginTop: "20px" }}>
-            {requests.map(req => (
-              <div
-                key={req.id}
-                style={{
-                  border: "1px solid #ddd",
-                  padding: "15px",
-                  marginBottom: "10px",
-                  maxWidth: "500px",
-                  borderRadius: "6px"
-                }}
-              >
+          {error && (
+            <p style={{ color: "red" }}>{error}</p>
+          )}
 
-                <p>
-                  <strong>Route:</strong> {req.fromCityName} → {req.toCityName}
-                </p>
+          {requests.length === 0 ? (
+            <p>No pending ride requests.</p>
+          ) : (
+            <div style={{ marginTop: "20px" }}>
+              {requests.map(req => (
+                <div key={req.id} style={card}>
 
-                <p>
-                  <strong>Departure:</strong>{" "}
-                  {new Date(req.departureTime).toLocaleString()}
-                </p>
+                  <div style={route}>
+                    {req.fromCityName} → {req.toCityName}
+                  </div>
 
-                <p>
-                  <strong>Status:</strong>{" "}
-                  {getStatusLabel(req.status)}
-                </p>
+                  <div style={infoRow}>
+                    <strong>Departure:</strong>
+                    {new Date(req.departureTime).toLocaleString()}
+                  </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
-                    marginTop: "5px"
-                  }}
-                >
-                  <strong>Driver:</strong>
+                  <div style={infoRow}>
+                    <strong>Status:</strong>
+                    {getStatusLabel(req.status)}
+                  </div>
 
-                  <img
-                    src={
-                      req.driverProfilePictureUrl
-                        ? `https://localhost:7261${req.driverProfilePictureUrl}`
-                        : "/default-avatar.png"
-                    }
-                    style={{
-                      width: 35,
-                      height: 35,
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                      cursor: "pointer"
-                    }}
-                    onClick={() => navigate(`/users/${req.driverId}/reviews`)}
-                  />
+                  <div style={driverRow}>
 
-                  <span
-                    style={{ cursor: "pointer" }}
-                    onClick={() => navigate(`/users/${req.driverId}/reviews`)}
-                  >
-                    {req.driverName} {req.driverLastName}
-                  </span>
-                </div>
-                
-                {/* PASSENGERS (registered users) */}
-                {req.passengers && req.passengers.length > 0 && (
+                    <strong>Driver:</strong>
 
-                  <div style={{ marginTop: "10px" }}>
+                    <img
+                      src={
+                        req.driverProfilePictureUrl
+                          ? `https://localhost:7261${req.driverProfilePictureUrl}`
+                          : "/default-avatar.png"
+                      }
+                      style={driverAvatar}
+                      onClick={() => navigate(`/users/${req.driverId}/reviews`)}
+                    />
 
-                    <strong>Passengers:</strong>
+                    <span
+                      style={driverName}
+                      onClick={() => navigate(`/users/${req.driverId}/reviews`)}
+                    >
+                      {req.driverName} {req.driverLastName}
+                    </span>
 
-                    <div style={{
-                      display: "flex",
-                      gap: "8px",
-                      marginTop: "5px",
-                      flexWrap: "wrap"
-                    }}>
+                  </div>
 
-                      {req.passengers.map(p => (
+                  {/* PASSENGERS */}
 
-                        <div
-                          key={p.id}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "6px"
-                          }}
-                        >
+                  {req.passengers && req.passengers.length > 0 && (
 
-                          <img
-                            src={
-                              p.profilePictureUrl
-                                ? `https://localhost:7261${p.profilePictureUrl}`
-                                : "/default-avatar.png"
-                            }
-                            style={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: "50%",
-                              objectFit: "cover",
-                              cursor: "pointer"
-                            }}
-                            onClick={() => navigate(`/users/${p.id}/reviews`)}
-                          />
+                    <div style={{ marginTop: "12px" }}>
 
-                          <span
-                            style={{ cursor: "pointer" }}
-                            onClick={() => navigate(`/users/${p.id}/reviews`)}
-                          >
+                      <strong>Passengers:</strong>
+
+                      <div style={passengerList}>
+
+                        {req.passengers.map(p => (
+
+                          <div key={p.id} style={passengerItem}>
+
+                            <img
+                              src={
+                                p.profilePictureUrl
+                                  ? `https://localhost:7261${p.profilePictureUrl}`
+                                  : "/default-avatar.png"
+                              }
+                              style={passengerAvatar}
+                              onClick={() => navigate(`/users/${p.id}/reviews`)}
+                            />
+
+                            <span
+                              style={{ cursor: "pointer" }}
+                              onClick={() => navigate(`/users/${p.id}/reviews`)}
+                            >
+                              {p.name} {p.lastName}
+                            </span>
+
+                          </div>
+
+                        ))}
+
+                      </div>
+
+                    </div>
+
+                  )}
+
+                  {/* EXTERNAL PASSENGERS */}
+
+                  {req.externalPassengers && req.externalPassengers.length > 0 && (
+
+                    <div style={{ marginTop: "12px" }}>
+
+                      <strong>Additional passengers:</strong>
+
+                      <div style={externalPassengers}>
+
+                        {req.externalPassengers.map(p => (
+
+                          <div key={p.id}>
                             {p.name} {p.lastName}
-                          </span>
+                          </div>
 
-                        </div>
+                        ))}
 
-                      ))}
-
-                    </div>
-
-                  </div>
-
-                )}
-
-                {/* EXTERNAL PASSENGERS */}
-                {req.externalPassengers && req.externalPassengers.length > 0 && (
-
-                  <div style={{ marginTop: "10px" }}>
-
-                    <strong>Additional passengers:</strong>
-
-                    <div style={{
-                      marginTop: "5px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "4px"
-                    }}>
-
-                      {req.externalPassengers.map(p => (
-
-                        <div key={p.id}>
-                          {p.name} {p.lastName}
-                        </div>
-
-                      ))}
+                      </div>
 
                     </div>
 
-                  </div>
+                  )}
 
-                )}
+                  <button
+                    onClick={() => handleCancel(req.id)}
+                    style={cancelButton}
+                  >
+                    Cancel Request
+                  </button>
 
-                <button
-                  onClick={() => handleCancel(req.id)}
-                  style={{ marginTop: "10px" }}
-                >
-                  Cancel Request
-                </button>
+                </div>
+              ))}
+            </div>
+          )}
 
-              </div>
-            ))}
-          </div>
-        )}
+        </div>
       </div>
     </>
   );
 }
+
+/* PAGE */
+
+const page = {
+  background: "#F3F4F6",
+  minHeight: "100vh",
+  padding: "40px 20px",
+  display: "flex",
+  justifyContent: "center"
+};
+
+const container = {
+  width: "100%",
+  maxWidth: "900px"
+};
+
+const title = {
+  color: "#1E3A8A",
+  marginBottom: "20px"
+};
+
+/* CARD */
+
+const card = {
+  background: "white",
+  border: "1px solid #E5E7EB",
+  borderRadius: "10px",
+  padding: "20px",
+  marginBottom: "16px",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.05)"
+};
+
+const route = {
+  fontSize: "18px",
+  fontWeight: "600",
+  color: "#1E3A8A",
+  marginBottom: "8px"
+};
+
+const infoRow = {
+  marginBottom: "6px"
+};
+
+/* DRIVER */
+
+const driverRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px",
+  marginTop: "10px"
+};
+
+const driverAvatar = {
+  width: 36,
+  height: 36,
+  borderRadius: "50%",
+  objectFit: "cover",
+  cursor: "pointer"
+};
+
+const driverName = {
+  cursor: "pointer",
+  color: "#1E3A8A",
+  fontWeight: "500"
+};
+
+/* PASSENGERS */
+
+const passengerList = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "10px",
+  marginTop: "6px"
+};
+
+const passengerItem = {
+  display: "flex",
+  alignItems: "center",
+  gap: "6px"
+};
+
+const passengerAvatar = {
+  width: 30,
+  height: 30,
+  borderRadius: "50%",
+  objectFit: "cover",
+  cursor: "pointer"
+};
+
+const externalPassengers = {
+  marginTop: "6px",
+  display: "flex",
+  flexDirection: "column",
+  gap: "4px"
+};
+
+/* BUTTON */
+
+const cancelButton = {
+  marginTop: "14px",
+  padding: "8px 14px",
+  background: "#dc2626",
+  color: "white",
+  border: "none",
+  borderRadius: "6px",
+  cursor: "pointer"
+};
 
 export default MyRideRequests;

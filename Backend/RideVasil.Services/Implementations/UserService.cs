@@ -88,6 +88,7 @@ namespace RideVasil.Services.Implementations
         }
 
 
+        // Login function
         public async Task<LoginResponse?> LoginAsync(UserLoginRequest request)
         {
         var user = await _userRepository.GetByEmailAsync(request.Email);
@@ -150,6 +151,8 @@ namespace RideVasil.Services.Implementations
 
             var averageRating = await _ratingService.GetAverageForUserAsync(id);
 
+            var totalRatings = (await _ratingService.GetForUserAsync(id)).Count;
+
             var driverCompleted = await _rideRepository.CountCompletedDriverRidesAsync(id);
 
             var passengerCompleted = await _rideRequestRepository.CountCompletedPassengerRidesAsync(id);
@@ -165,7 +168,7 @@ namespace RideVasil.Services.Implementations
                 Phone = user.Phone,
                 ProfilePictureUrl = user.ProfilePictureUrl,
                 AverageRating = averageRating,
-                TotalRatings = user.ToatalRatings,
+                TotalRatings = totalRatings,
                 Gender = user.Gender.ToString(),
                 Age = age,
                 DriverCompletedRides = driverCompleted,

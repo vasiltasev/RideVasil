@@ -94,21 +94,6 @@ namespace RideVasil.Web.Controllers
        
 
 
-        [HttpGet("driver")]
-        public async Task<ActionResult<List<RideRequestResponse>>> GetDriverRequests()
-        {
-            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
-
-            if (userIdClaim == null)
-                return Unauthorized();
-
-            var driverId = Guid.Parse(userIdClaim.Value);
-
-            var requests = await _rideRequestService.GetDriverRequestsAsync(driverId);
-
-            return Ok(requests);
-        }
-
 
         [Authorize]
         [HttpPost("{rideRequestId}/driver-cancel")]
@@ -121,17 +106,6 @@ namespace RideVasil.Web.Controllers
             return Ok("Passenger removed from ride");
         }
 
-
-        [Authorize]
-        [HttpPost("{rideRequestId}/kick")]
-        public async Task<IActionResult> KickPassenger(Guid rideRequestId)
-        {
-            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-
-            await _rideRequestService.CancelByDriverAsync(rideRequestId, userId);
-
-            return Ok("Passenger kicked from ride");
-        }
 
 
         // POST: api/riderequests/reject

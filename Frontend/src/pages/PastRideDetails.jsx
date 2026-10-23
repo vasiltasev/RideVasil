@@ -9,19 +9,20 @@ function PastRideDetails() {
   const [participants, setParticipants] = useState(null);
   const [ratings, setRatings] = useState({});
   const [comments, setComments] = useState({});
+  const [rated, setRated] = useState({});
 
   useEffect(() => {
-    fetchParticipants();
-  }, []);
+    const fetchParticipants = async () => {
+      try {
+        const res = await api.get(`/rides/${rideId}/participants`);
+        setParticipants(res.data);
+      } catch (err) {
+        console.error("PARTICIPANTS ERROR:", err);
+      }
+    };
 
-  const fetchParticipants = async () => {
-    try {
-      const res = await api.get(`/rides/${rideId}/participants`);
-      setParticipants(res.data);
-    } catch (err) {
-      console.error("PARTICIPANTS ERROR:", err);
-    }
-  };
+    fetchParticipants();
+  }, [rideId]);
 
   const submitRating = async (ratedUserId) => {
     try {
@@ -32,6 +33,7 @@ function PastRideDetails() {
         comment: comments[ratedUserId] || ""
       });
 
+      setRated(prev => ({ ...prev, [ratedUserId]: true }));
       alert("Rating submitted");
     } catch (err) {
       console.error("RATING ERROR:", err);
@@ -88,6 +90,10 @@ function PastRideDetails() {
                   <strong>{p.name} {p.lastName}</strong>
                 </div>
 
+                {rated[p.id] ? (
+                  <p style={{ marginTop: "10px", color: "#16A34A" }}>Rated ✓</p>
+                ) : (
+                <>
                 <div style={{ marginTop: "10px" }}>
                   <select
                     onChange={(e) =>
@@ -127,6 +133,8 @@ function PastRideDetails() {
                     })
                   }
                 />
+                </>
+                )}
               </div>
             ))}
 
@@ -187,6 +195,10 @@ function PastRideDetails() {
                 </strong>
             </div>
 
+            {rated[participants.driver.id] ? (
+                <p style={{ marginTop: "10px", color: "#16A34A" }}>Rated ✓</p>
+            ) : (
+            <>
             <div style={{ marginTop: "10px" }}>
                 <select
                 onChange={(e) =>
@@ -226,6 +238,8 @@ function PastRideDetails() {
                 })
                 }
             />
+            </>
+            )}
             </div>
 
             {/* PASSENGERS */}

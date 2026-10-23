@@ -101,7 +101,9 @@ function RatePastRides() {
     return (
       <>
         <Navbar />
-        <p style={{ padding: "30px" }}>Loading rides...</p>
+        <div style={page}>
+          <p>Loading rides...</p>
+        </div>
       </>
     );
 
@@ -123,118 +125,175 @@ function RatePastRides() {
     <>
       <Navbar />
 
-      <div style={{ padding: "30px" }}>
-        <h2>Rate Your Past Rides</h2>
+      <div style={page}>
+        <div style={container}>
 
-        {ridesToRate.length === 0 ? (
-          <p>No users left to rate.</p>
-        ) : (
-          ridesToRate.map((ride) => {
+          <h2 style={title}>Rate Your Past Rides</h2>
 
-            const rideParticipants = participants[ride.rideId];
+          {ridesToRate.length === 0 ? (
+            <p>No users left to rate.</p>
+          ) : (
+            ridesToRate.map((ride) => {
 
-            return (
-              <div
-                key={ride.rideId}
-                style={{
-                  border: "1px solid #ddd",
-                  padding: "15px",
-                  marginBottom: "15px",
-                  borderRadius: "6px",
-                  maxWidth: "520px"
-                }}
-              >
+              const rideParticipants = participants[ride.rideId];
 
-                {/* DRIVER INFO */}
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <img
-                    src={
-                      ride.driverProfilePictureUrl
-                        ? `https://localhost:7261${ride.driverProfilePictureUrl}`
-                        : "/default-avatar.png"
-                    }
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                      cursor: "pointer"
-                    }}
-                    onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                  />
+              return (
+                <div key={ride.rideId} style={rideCard}>
 
-                  <div>
-                    <strong
-                      style={{ cursor: "pointer" }}
+                  {/* DRIVER INFO */}
+
+                  <div style={driverHeader}>
+
+                    <img
+                      src={
+                        ride.driverProfilePictureUrl
+                          ? `https://localhost:7261${ride.driverProfilePictureUrl}`
+                          : "/default-avatar.png"
+                      }
+                      style={avatar}
                       onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                    >
-                      {ride.driverName} {rideParticipants.driverLastName}
-                    </strong>
+                    />
 
                     <div>
-                      {ride.fromCityName} → {ride.toCityName}
+
+                      <strong
+                        style={driverName}
+                        onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
+                      >
+                        {ride.driverName} {rideParticipants.driverLastName}
+                      </strong>
+
+                      <div style={route}>
+                        {ride.fromCityName} → {ride.toCityName}
+                      </div>
+
+                      <div style={date}>
+                        {new Date(ride.departureTime).toLocaleString()}
+                      </div>
+
                     </div>
 
-                    <div>
-                      {new Date(ride.departureTime).toLocaleString()}
-                    </div>
                   </div>
-                </div>
 
-                <div style={{ marginTop: "8px", fontSize: "14px", color: "#888" }}>
-                  {ride.isDriver ? "You were the driver" : "You were a passenger"}
-                </div>
+                  <div style={roleLabel}>
+                    {ride.isDriver ? "You were the driver" : "You were a passenger"}
+                  </div>
 
-                {rideParticipants && (
-                  <div style={{ marginTop: "15px" }}>
+                  {rideParticipants && (
 
-                    {/* DRIVER VIEW */}
-                    {rideParticipants.isDriver && (
-                      <>
-                        <strong>Rate Passengers</strong>
+                    <div style={{ marginTop: "18px" }}>
 
-                        {rideParticipants.passengers.map(p => (
-                          <div
-                            key={p.id}
-                            style={{
-                              border: "1px solid #eee",
-                              padding: "10px",
-                              marginTop: "8px",
-                              borderRadius: "6px"
-                            }}
-                          >
+                      {/* DRIVER VIEW */}
 
-                            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      {rideParticipants.isDriver && (
+                        <>
+                          <strong>Rate Passengers</strong>
+
+                          {rideParticipants.passengers.map(p => (
+                            <div key={p.id} style={rateCard}>
+
+                              <div style={userRow}>
+
+                                <img
+                                  src={
+                                    p.profilePictureUrl
+                                      ? `https://localhost:7261${p.profilePictureUrl}`
+                                      : "/default-avatar.png"
+                                  }
+                                  style={avatarSmall}
+                                  onClick={() => navigate(`/users/${p.id}/reviews`)}
+                                />
+
+                                <strong
+                                  style={driverName}
+                                  onClick={() => navigate(`/users/${p.id}/reviews`)}
+                                >
+                                  {p.name} {p.lastName}
+                                </strong>
+
+                              </div>
+
+                              <div style={ratingRow}>
+
+                                <select
+                                  style={select}
+                                  onChange={(e) =>
+                                    setRatings({
+                                      ...ratings,
+                                      [p.id]: Number(e.target.value)
+                                    })
+                                  }
+                                >
+                                  <option value="">Rate</option>
+                                  <option value="1">1 ⭐</option>
+                                  <option value="2">2 ⭐</option>
+                                  <option value="3">3 ⭐</option>
+                                  <option value="4">4 ⭐</option>
+                                  <option value="5">5 ⭐</option>
+                                </select>
+
+                                <button
+                                  style={submitButton}
+                                  onClick={() => submitRating(ride.rideId, p.id)}
+                                >
+                                  Submit
+                                </button>
+
+                              </div>
+
+                              <textarea
+                                placeholder="Leave a comment"
+                                style={textarea}
+                                onChange={(e) =>
+                                  setComments({
+                                    ...comments,
+                                    [p.id]: e.target.value
+                                  })
+                                }
+                              />
+
+                            </div>
+                          ))}
+                        </>
+                      )}
+
+                      {/* PASSENGER VIEW */}
+
+                      {!rideParticipants.isDriver && rideParticipants.driver && (
+                        <>
+                          <strong>Rate Driver</strong>
+
+                          <div style={rateCard}>
+
+                            <div style={userRow}>
+
                               <img
                                 src={
-                                  p.profilePictureUrl
-                                    ? `https://localhost:7261${p.profilePictureUrl}`
+                                  rideParticipants.driver.profilePictureUrl
+                                    ? `https://localhost:7261${rideParticipants.driver.profilePictureUrl}`
                                     : "/default-avatar.png"
                                 }
-                                style={{
-                                  width: 35,
-                                  height: 35,
-                                  borderRadius: "50%",
-                                  objectFit: "cover",
-                                  cursor: "pointer"
-                                }}
-                                onClick={() => navigate(`/users/${p.id}/reviews`)}
+                                style={avatarSmall}
+                                onClick={() => navigate(`/users/${rideParticipants.driver.id}/reviews`)}
                               />
 
                               <strong
-                                style={{ cursor: "pointer" }}
-                                onClick={() => navigate(`/users/${p.id}/reviews`)}
+                                style={driverName}
+                                onClick={() => navigate(`/users/${rideParticipants.driver.id}/reviews`)}
                               >
-                                {p.name} {p.lastName}
+                                {rideParticipants.driver.name} {rideParticipants.driver.lastName}
                               </strong>
+
                             </div>
 
-                            <div style={{ marginTop: "8px" }}>
+                            <div style={ratingRow}>
+
                               <select
+                                style={select}
                                 onChange={(e) =>
                                   setRatings({
                                     ...ratings,
-                                    [p.id]: Number(e.target.value)
+                                    [rideParticipants.driver.id]: Number(e.target.value)
                                   })
                                 }
                               >
@@ -247,128 +306,158 @@ function RatePastRides() {
                               </select>
 
                               <button
-                                onClick={() => submitRating(ride.rideId, p.id)}
-                                style={{ marginLeft: "10px" }}
+                                style={submitButton}
+                                onClick={() =>
+                                  submitRating(ride.rideId, rideParticipants.driver.id)
+                                }
                               >
                                 Submit
                               </button>
+
                             </div>
 
                             <textarea
                               placeholder="Leave a comment"
-                              style={{
-                                marginTop: "8px",
-                                width: "100%",
-                                height: "60px"
-                              }}
+                              style={textarea}
                               onChange={(e) =>
                                 setComments({
                                   ...comments,
-                                  [p.id]: e.target.value
+                                  [rideParticipants.driver.id]: e.target.value
                                 })
                               }
                             />
 
                           </div>
-                        ))}
-                      </>
-                    )}
+                        </>
+                      )}
 
-                    {/* PASSENGER VIEW */}
-                    {!rideParticipants.isDriver && rideParticipants.driver && (
-                      <>
-                        <strong>Rate Driver</strong>
+                    </div>
+                  )}
 
-                        <div
-                          style={{
-                            border: "1px solid #eee",
-                            padding: "10px",
-                            marginTop: "8px",
-                            borderRadius: "6px"
-                          }}
-                        >
+                </div>
+              );
+            })
+          )}
 
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            <img
-                              src={
-                                rideParticipants.driver.profilePictureUrl
-                                  ? `https://localhost:7261${rideParticipants.driver.profilePictureUrl}`
-                                  : "/default-avatar.png"
-                              }
-                              style={{
-                                width: 35,
-                                height: 35,
-                                borderRadius: "50%",
-                                objectFit: "cover",
-                                cursor: "pointer"
-                              }}
-                              onClick={() => navigate(`/users/${rideParticipants.driver.id}/reviews`)}
-                            />
-
-                            <strong
-                              style={{ cursor: "pointer" }}
-                              onClick={() => navigate(`/users/${rideParticipants.driver.id}/reviews`)}
-                            >
-                              {rideParticipants.driver.name} {rideParticipants.driver.lastName}
-                            </strong>
-                          </div>
-
-                          <div style={{ marginTop: "8px" }}>
-                            <select
-                              onChange={(e) =>
-                                setRatings({
-                                  ...ratings,
-                                  [rideParticipants.driver.id]: Number(e.target.value)
-                                })
-                              }
-                            >
-                              <option value="">Rate</option>
-                              <option value="1">1 ⭐</option>
-                              <option value="2">2 ⭐</option>
-                              <option value="3">3 ⭐</option>
-                              <option value="4">4 ⭐</option>
-                              <option value="5">5 ⭐</option>
-                            </select>
-
-                            <button
-                              onClick={() =>
-                                submitRating(ride.rideId, rideParticipants.driver.id)
-                              }
-                              style={{ marginLeft: "10px" }}
-                            >
-                              Submit
-                            </button>
-                          </div>
-
-                          <textarea
-                            placeholder="Leave a comment"
-                            style={{
-                              marginTop: "8px",
-                              width: "100%",
-                              height: "60px"
-                            }}
-                            onChange={(e) =>
-                              setComments({
-                                ...comments,
-                                [rideParticipants.driver.id]: e.target.value
-                              })
-                            }
-                          />
-
-                        </div>
-                      </>
-                    )}
-
-                  </div>
-                )}
-
-              </div>
-            );
-          })
-        )}
+        </div>
       </div>
     </>
   );
 }
+
+/* STYLES */
+
+const page = {
+  background: "#F3F4F6",
+  minHeight: "100vh",
+  padding: "40px 20px",
+  display: "flex",
+  justifyContent: "center"
+};
+
+const container = {
+  width: "100%",
+  maxWidth: "900px"
+};
+
+const title = {
+  color: "#1E3A8A",
+  marginBottom: "25px"
+};
+
+const rideCard = {
+  background: "white",
+  border: "1px solid #E5E7EB",
+  borderRadius: "10px",
+  padding: "22px",
+  marginBottom: "20px",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.05)"
+};
+
+const driverHeader = {
+  display: "flex",
+  alignItems: "center",
+  gap: "12px"
+};
+
+const avatar = {
+  width: 45,
+  height: 45,
+  borderRadius: "50%",
+  objectFit: "cover",
+  cursor: "pointer"
+};
+
+const avatarSmall = {
+  width: 36,
+  height: 36,
+  borderRadius: "50%",
+  objectFit: "cover",
+  cursor: "pointer"
+};
+
+const driverName = {
+  cursor: "pointer",
+  color: "#1E3A8A"
+};
+
+const route = {
+  fontSize: "14px"
+};
+
+const date = {
+  fontSize: "13px",
+  color: "#666"
+};
+
+const roleLabel = {
+  marginTop: "10px",
+  fontSize: "14px",
+  color: "#777"
+};
+
+const rateCard = {
+  border: "1px solid #E5E7EB",
+  padding: "12px",
+  marginTop: "10px",
+  borderRadius: "8px"
+};
+
+const userRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px"
+};
+
+const ratingRow = {
+  marginTop: "8px",
+  display: "flex",
+  gap: "10px",
+  alignItems: "center"
+};
+
+const select = {
+  padding: "6px",
+  borderRadius: "6px",
+  border: "1px solid #ccc"
+};
+
+const submitButton = {
+  padding: "6px 12px",
+  background: "#1E3A8A",
+  color: "white",
+  border: "none",
+  borderRadius: "6px",
+  cursor: "pointer"
+};
+
+const textarea = {
+  marginTop: "8px",
+  width: "100%",
+  height: "60px",
+  borderRadius: "6px",
+  border: "1px solid #ccc",
+  padding: "6px"
+};
 
 export default RatePastRides;

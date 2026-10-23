@@ -1,6 +1,7 @@
 ﻿using RideVasil.Domain.Models;
 using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Messages;
+using RideVasil.Services.Exceptions;
 
 public class RideMessageService : IRideMessageService
 {
@@ -23,7 +24,7 @@ public class RideMessageService : IRideMessageService
         var ride = await _rideRepository.GetByIdAsync(rideId);
 
         if (ride == null)
-            throw new Exception("Ride not found");
+            throw new NotFoundException("Ride not found");
 
         var passengerIds = await _rideRequestRepository.GetAcceptedPassengerIds(rideId);
 
@@ -31,7 +32,7 @@ public class RideMessageService : IRideMessageService
         bool isPassenger = passengerIds.Contains(userId);
 
         if (!isDriver && !isPassenger)
-            throw new UnauthorizedAccessException();
+            throw new ForbiddenException("You are not part of this ride");
 
         var messages = await _messageRepository.GetRideMessagesAsync(rideId);
 
@@ -48,10 +49,13 @@ public class RideMessageService : IRideMessageService
 
     public async Task SendMessage(Guid rideId, Guid userId, string text)
     {
+        if (string.IsNullOrWhiteSpace(text))
+            throw new BadRequestException("Message cannot be empty");
+
         var ride = await _rideRepository.GetByIdAsync(rideId);
 
         if (ride == null)
-            throw new Exception("Ride not found");
+            throw new NotFoundException("Ride not found");
 
         var passengerIds = await _rideRequestRepository.GetAcceptedPassengerIds(rideId);
 
@@ -59,7 +63,7 @@ public class RideMessageService : IRideMessageService
         bool isPassenger = passengerIds.Contains(userId);
 
         if (!isDriver && !isPassenger)
-            throw new UnauthorizedAccessException();
+            throw new ForbiddenException("You are not part of this ride");
 
         var message = new RideMessage
         {

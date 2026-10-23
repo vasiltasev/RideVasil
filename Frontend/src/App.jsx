@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -8,7 +8,6 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 import RideDetails from "./pages/RideDetails";
 import MyRideRequests from "./pages/MyRideRequests";
-import DriverRequests from "./pages/DriverRequests";
 import CreateRide from "./pages/CreateRide";
 import DriverRides from "./pages/DriverRides.jsx";
 
@@ -101,25 +100,6 @@ function App() {
           }
         />
 
-        {/* DRIVER REQUESTS */}
-        <Route
-          path="/driver-requests"
-          element={
-            <ProtectedRoute>
-              <DriverRequests />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/ride-requests/:rideId"
-          element={
-            <ProtectedRoute>
-              <DriverRequests />
-            </ProtectedRoute>
-          }
-        />
-
         {/* MY REQUESTS */}
         <Route
           path="/my-requests"
@@ -169,6 +149,9 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* UNKNOWN URLS */}
+        <Route path="*" element={<Navigate to="/" replace />} />
 
       </Routes>
 

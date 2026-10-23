@@ -89,6 +89,12 @@ namespace RideVasil.Repositories.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FromUserId");
+
+                    b.HasIndex("RideId");
+
+                    b.HasIndex("ToUserId");
+
                     b.ToTable("Ratings");
                 });
 
@@ -212,9 +218,6 @@ namespace RideVasil.Repositories.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("AverageRating")
-                        .HasColumnType("numeric");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -247,9 +250,6 @@ namespace RideVasil.Repositories.Migrations
                     b.Property<string>("ProfilePictureUrl")
                         .HasColumnType("text");
 
-                    b.Property<int>("ToatalRatings")
-                        .HasColumnType("integer");
-
                     b.HasKey("Id");
 
                     b.ToTable("Users");
@@ -264,6 +264,27 @@ namespace RideVasil.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("Ride");
+                });
+
+            modelBuilder.Entity("RideVasil.Domain.Models.Rating", b =>
+                {
+                    b.HasOne("RideVasil.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RideVasil.Domain.Models.Ride", null)
+                        .WithMany()
+                        .HasForeignKey("RideId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RideVasil.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RideVasil.Domain.Models.Ride", b =>

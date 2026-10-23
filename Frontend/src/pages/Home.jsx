@@ -198,127 +198,83 @@ function Home() {
     <>
       <Navbar />
 
-      <div style={{ padding: "30px", display: "flex", justifyContent: "center" }}>
+      <div style={pageLayout}>
 
-        <div style={{ width: "450px" }}>
+        {/* LEFT FILTER PANEL */}
 
-          <h2>Search Rides</h2>
+        <div style={filterPanel}>
 
-          {/* FROM CITY */}
+          <h2 style={panelTitle}>Search Rides</h2>
 
           <div style={{ position: "relative" }}>
-
             <input
               type="text"
               placeholder="From city"
               value={fromCity}
               onChange={handleFromChange}
-              style={{ width: "100%" }}
+              style={input}
             />
 
             {fromSuggestions.length > 0 && (
-
-              <div style={{
-                border: "1px solid #ddd",
-                background: "white",
-                position: "absolute",
-                width: "100%",
-                zIndex: 10
-              }}>
-
+              <div style={suggestionsBox}>
                 {fromSuggestions.map(city => (
-
                   <div
                     key={city.id}
                     onClick={() => selectFromCity(city)}
-                    style={{
-                      padding: "8px",
-                      cursor: "pointer",
-                      borderBottom: "1px solid #eee",
-                      color: "black"
-                    }}
+                    style={suggestionItem}
                   >
                     {city.name}
                   </div>
-
                 ))}
-
               </div>
-
             )}
-
           </div>
 
-          {/* TO CITY */}
-
-          <div style={{ position: "relative", marginTop: "10px" }}>
-
+          <div style={{ position: "relative", marginTop: "12px" }}>
             <input
               type="text"
               placeholder="To city"
               value={toCity}
               onChange={handleToChange}
-              style={{ width: "100%" }}
+              style={input}
             />
 
             {toSuggestions.length > 0 && (
-
-              <div style={{
-                border: "1px solid #ddd",
-                background: "white",
-                position: "absolute",
-                width: "100%",
-                zIndex: 10
-              }}>
-
+              <div style={suggestionsBox}>
                 {toSuggestions.map(city => (
-
                   <div
                     key={city.id}
                     onClick={() => selectToCity(city)}
-                    style={{
-                      padding: "8px",
-                      cursor: "pointer",
-                      borderBottom: "1px solid #eee",
-                      color: "black"
-                    }}
+                    style={suggestionItem}
                   >
                     {city.name}
                   </div>
-
                 ))}
-
               </div>
-
             )}
-
           </div>
 
           <input
             type="date"
             value={departureDate}
             onChange={(e) => setDepartureDate(e.target.value)}
-            style={{ width: "100%", marginTop: "10px" }}
+            style={{ ...input, marginTop: "12px" }}
           />
-
-          {/* DRIVER FILTER */}
 
           <select
             value={driverGender}
             onChange={(e) => setDriverGender(e.target.value)}
-            style={{ width: "100%", marginTop: "10px" }}
+            style={{ ...input, marginTop: "12px" }}
           >
             <option value="">Any driver</option>
             <option value="0">Male driver</option>
             <option value="1">Female driver</option>
           </select>
 
-          {/* SORT */}
-
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            style={{ width: "100%", marginTop: "10px" }}
+            style={{ ...input, marginTop: "12px" }}
           >
             <option value="">Sort By</option>
             <option value="price">Price</option>
@@ -328,53 +284,37 @@ function Home() {
           <select
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value)}
-            style={{ width: "100%", marginTop: "10px" }}
+            style={{ ...input, marginTop: "12px" }}
           >
             <option value="">Order</option>
             <option value="asc">Ascending</option>
             <option value="desc">Descending</option>
           </select>
-
-          <button
-            onClick={handleSearch}
-            style={{
-              width: "100%",
-              padding: "10px",
-              marginTop: "10px"
-            }}
-          >
+            <hr></hr>
+          <button onClick={handleSearch} className="primary-button">
             Search
           </button>
 
-          {loading && <p style={{ marginTop: "20px" }}>Searching rides...</p>}
+        </div>
+
+        {/* RESULTS */}
+
+        <div style={resultsPanel}>
+
+          {loading && <p>Searching rides...</p>}
 
           {rides.length > 0 && (
 
-            <div style={{ marginTop: "25px" }}>
-
-              <h3>Results</h3>
+            <>
+              <h3 style={{ color: "#1E3A8A" }}>Results</h3>
 
               {rides.map(ride => (
 
-                <div
-                  key={ride.id}
-                  style={{
-                    border: "1px solid #ddd",
-                    padding: "18px",
-                    marginTop: "12px",
-                    borderRadius: "8px"
-                  }}
-                >
+                <div key={ride.id} style={rideCard}>
 
                   <div
                     onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      marginBottom: "12px",
-                      cursor: "pointer"
-                    }}
+                    style={driverHeader}
                   >
 
                     <img
@@ -383,47 +323,35 @@ function Home() {
                           ? `https://localhost:7261${ride.driverProfilePictureUrl}`
                           : "/default-avatar.png"
                       }
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: "50%",
-                        objectFit: "cover"
-                      }}
+                      style={avatar}
                     />
 
                     <div>
                       <strong>{ride.driverName} {ride.driverLastName}</strong>
-                      <div style={{ fontSize: "12px", color: "#777" }}>
+                      <div style={{ fontSize: 12, color: "#777" }}>
                         Rating: {ride.driverRating ?? "N/A"}
                       </div>
                     </div>
 
                   </div>
 
-                  <div>
-                    <strong>{ride.fromCityName} → {ride.toCityName}</strong>
+                  <div style={route}>
+                    {ride.fromCityName} → {ride.toCityName}
                   </div>
 
-                  <div>
-                    Departure: {new Date(ride.departureTime).toLocaleString()}
-                  </div>
-
+                  <div>Departure: {new Date(ride.departureTime).toLocaleString()}</div>
                   <div>Status: {getStatusLabel(ride.status)}</div>
                   <div>Seats: {ride.availableSeats}</div>
                   <div>Price: {ride.pricePerSeat}</div>
-                  <div style={{ marginTop: "8px" }}>
+
+                  <div style={{ marginTop: 8 }}>
                     <strong>Car:</strong> {ride.carMake} {ride.carModel} ({ride.carYear})
                   </div>
 
-                  <div>
-                    Color: {ride.carColor}
-                  </div>
-
-                  
-
+                  <div>Color: {ride.carColor}</div>
                   {ride.passengers && ride.passengers.length > 0 && (
 
-                    <div style={{ marginTop: "10px" }}>
+                    <div style={{ marginTop: "12px" }}>
 
                       <strong>Passengers:</strong>
 
@@ -474,7 +402,6 @@ function Home() {
                     </div>
 
                   )}
-
                   {ride.externalPassengers && ride.externalPassengers.length > 0 && (
 
                     <div style={{ marginTop: "10px" }}>
@@ -503,76 +430,159 @@ function Home() {
                   )}
 
                   {ride.myRequestStatus == null && (
-
                     <button
-                      style={{ marginTop: "12px" }}
+                      className="primary-button"
                       onClick={() => handleRequestSeat(ride.id)}
+                      style={{width: "40%"}}
                     >
                       Request Seat
                     </button>
-
                   )}
 
                   {ride.myRequestStatus != null && (
-
-                    <div style={{ marginTop: "10px" }}>
+                    <div style={{ marginTop: 10 }}>
                       Your Request: {getRequestStatusLabel(ride.myRequestStatus)}
                     </div>
-
                   )}
 
                   {ride.myRequestStatus === 1 && (
-
                     <button
-                      style={{ marginTop: "8px" }}
+                      style={actionButton}
                       onClick={() => handleLeaveRide(ride.id)}
                     >
                       Leave Ride
                     </button>
-
                   )}
 
                 </div>
 
               ))}
 
-              {/* PAGINATION */}
+              <div style={pagination}>
 
-              <div style={{
-                marginTop: "20px",
-                display: "flex",
-                justifyContent: "center",
-                gap: "10px"
-              }}>
-
-                <button
-                  disabled={page === 1}
-                  onClick={() => changePage(page - 1)}
-                >
+                <button disabled={page === 1} onClick={() => changePage(page - 1)}>
                   Previous
                 </button>
 
                 <span>Page {page}</span>
 
-                <button
-                  disabled={rides.length < 10}
-                  onClick={() => changePage(page + 1)}
-                >
+                <button disabled={rides.length < 10} onClick={() => changePage(page + 1)}>
                   Next
                 </button>
 
               </div>
 
-            </div>
-
+            </>
           )}
 
         </div>
 
       </div>
-
     </>
   );
 }
+
+/* LAYOUT */
+
+const pageLayout = {
+  display: "flex",
+  gap: "40px",
+  padding: "40px",
+  maxWidth: "1400px",
+  margin: "0 auto",
+  alignItems: "flex-start",
+  flexWrap: "wrap"
+};
+
+const filterPanel = {
+  width: "320px",
+  minWidth: "260px",
+  background: "white",
+  padding: "25px",
+  borderRadius: "10px",
+  boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
+  height: "fit-content",
+  top: "100px"
+};
+
+const resultsPanel = {
+  flex: 1
+};
+
+const panelTitle = {
+  color: "#1E3A8A",
+  marginBottom: "20px"
+};
+
+/* INPUTS */
+
+const input = {
+  width: "100%",
+  padding: "10px",
+  borderRadius: "6px",
+  border: "1px solid #ccc"
+};
+
+/* RIDE CARD */
+
+const rideCard = {
+  border: "1px solid #E5E7EB",
+  borderRadius: "10px",
+  padding: "18px",
+  marginTop: "15px",
+  background: "white",
+  boxShadow: "0 1px 4px rgba(0,0,0,0.05)"
+};
+
+const driverHeader = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px",
+  marginBottom: "10px",
+  cursor: "pointer"
+};
+
+const avatar = {
+  width: 36,
+  height: 36,
+  borderRadius: "50%",
+  objectFit: "cover"
+};
+
+const route = {
+  fontWeight: "bold",
+  marginBottom: "6px"
+};
+
+const actionButton = {
+  marginTop: "12px",
+  padding: "8px 14px",
+  background: "#1E3A8A",
+  color: "white",
+  border: "none",
+  borderRadius: "6px",
+  cursor: "pointer"
+};
+
+const pagination = {
+  marginTop: "25px",
+  display: "flex",
+  gap: "10px",
+  alignItems: "center"
+};
+
+const suggestionsBox = {
+  position: "absolute",
+  width: "100%",
+  background: "white",
+  border: "1px solid #ddd",
+  zIndex: 10
+};
+
+const suggestionItem = {
+  padding: "8px",
+  cursor: "pointer",
+  borderBottom: "1px solid #eee"
+};
 
 export default Home;

@@ -37,19 +37,13 @@ export default function DriverRides() {
       setLoading(true);
 
       const res = await api.get("/Rides/my");
-
       const data = res.data || [];
 
       setRides(data);
 
       data.forEach(r => {
-
         fetchRideRequests(r.id);
-
-        if (r.status === 1) {
-          fetchMessages(r.id);
-        }
-
+        if (r.status === 1) fetchMessages(r.id);
       });
 
     } catch (err) {
@@ -62,16 +56,13 @@ export default function DriverRides() {
         setError("Failed to load rides.");
 
     } finally {
-
       setLoading(false);
-
     }
+
   };
 
   const fetchRideRequests = async (rideId) => {
-
     try {
-
       const res = await api.get(`/RideRequests/ride/${rideId}`);
 
       setRideRequests(prev => ({
@@ -80,16 +71,12 @@ export default function DriverRides() {
       }));
 
     } catch (err) {
-
       console.error("Failed to load requests", err);
-
     }
   };
 
   const fetchMessages = async (rideId) => {
-
     try {
-
       const res = await api.get(`/rides/${rideId}/messages`);
 
       setMessages(prev => ({
@@ -98,16 +85,13 @@ export default function DriverRides() {
       }));
 
     } catch (err) {
-
       console.error("Failed to load messages", err);
-
     }
   };
 
   const sendMessage = async (rideId) => {
 
     const text = texts[rideId];
-
     if (!text || !text.trim()) return;
 
     try {
@@ -122,10 +106,9 @@ export default function DriverRides() {
       fetchMessages(rideId);
 
     } catch (err) {
-
       console.error("Send message failed", err);
-
     }
+
   };
 
   const handleRideFieldChange = (rideId, field, value) => {
@@ -142,34 +125,34 @@ export default function DriverRides() {
 
   const addExternalPassenger = (rideId) => {
 
-  setEditingRideData(prev => {
+    setEditingRideData(prev => {
 
-    const existingRide = rides.find(r => r.id === rideId);
+      const existingRide = rides.find(r => r.id === rideId);
 
-    const ride = prev[rideId] || {};
-    const passengers =
-      ride.externalPassengers ??
-      existingRide?.externalPassengers ??
-      [];
+      const ride = prev[rideId] || {};
+      const passengers =
+        ride.externalPassengers ??
+        existingRide?.externalPassengers ??
+        [];
 
-    return {
-      ...prev,
-      [rideId]: {
-        ...ride,
-        externalPassengers: [
-          ...passengers,
-          {
-            id: crypto.randomUUID(),
-            name: "",
-            lastName: ""
-          }
-        ]
-      }
-    };
+      return {
+        ...prev,
+        [rideId]: {
+          ...ride,
+          externalPassengers: [
+            ...passengers,
+            {
+              id: crypto.randomUUID(),
+              name: "",
+              lastName: ""
+            }
+          ]
+        }
+      };
 
-  });
+    });
 
-};
+  };
 
   const updateExternalPassenger = (rideId, passengerId, field, value) => {
 
@@ -212,58 +195,39 @@ export default function DriverRides() {
       fetchRides();
 
     } catch (err) {
-
       alert(err.response?.data?.message || "Failed to update ride");
-
     }
+
   };
 
   const handleAccept = async (rideRequestId) => {
-
     try {
-
       await api.post("/RideRequests/accept", { rideRequestId });
-
       fetchRides();
-
     } catch (err) {
-
       alert(err.response?.data?.message || "Failed to accept request");
-
     }
   };
 
   const handleReject = async (rideRequestId, rideId) => {
-
     try {
-
       await api.post("/RideRequests/reject", { rideRequestId });
-
       fetchRideRequests(rideId);
-
     } catch (err) {
-
       alert(err.response?.data?.message || "Failed to reject request");
-
     }
   };
 
   const handleKick = async (rideRequestId) => {
-
     try {
-
       await api.post(`/RideRequests/${rideRequestId}/driver-cancel`);
-
       fetchRides();
-
     } catch {
-
       alert("Failed to remove passenger");
-
     }
   };
 
-  const handleActivate = async (rideId) => {
+    const handleActivate = async (rideId) => {
 
     try {
 
@@ -309,12 +273,10 @@ export default function DriverRides() {
   };
 
   const handleSeatChange = (rideId, value) => {
-
     setEditingSeats(prev => ({
       ...prev,
       [rideId]: value
     }));
-
   };
 
   const handleSeatSave = async (rideId) => {
@@ -326,44 +288,12 @@ export default function DriverRides() {
       return;
     }
 
-    try {
+    await api.patch(`/Rides/${rideId}/seats`, {
+      availableSeats: newSeats
+    });
 
-      await api.patch(`/Rides/${rideId}/seats`, {
-        availableSeats: newSeats
-      });
+    fetchRides();
 
-      fetchRides();
-
-    } catch (err) {
-
-      alert(err.response?.data?.message || "Failed to update seats");
-
-    }
-  };
-
-  const getStatusLabel = (status) => {
-
-    switch (status) {
-
-      case 0: return "Created";
-      case 1: return "Active";
-      case 2: return "Completed";
-      case 3: return "Cancelled";
-      default: return "Unknown";
-
-    }
-  };
-
-  const getRequestStatusLabel = (status) => {
-
-    switch (status) {
-
-      case 0: return "Pending";
-      case 1: return "Accepted";
-      case 2: return "Rejected";
-      default: return "Unknown";
-
-    }
   };
 
   if (loading) {
@@ -381,181 +311,87 @@ export default function DriverRides() {
     <>
       <Navbar />
 
-      <div style={{ padding: "30px" }}>
+      <div style={page}>
 
-        <h2>My Active Driver Rides</h2>
+        <h2 style={{ color: "#1E3A8A", marginBottom: "20px" }}>
+          My Posted Driver Rides
+        </h2>
 
         {error && <p style={{ color: "red" }}>{error}</p>}
 
-        {visibleRides.length === 0 ? (
-          <p>No rides available.</p>
-        ) : (
+        {visibleRides.map(ride => {
 
-          visibleRides.map(ride => {
+          const edit = editingRideData[ride.id] || {};
+          const canEditSeats = ride.status === 0 || ride.status === 1;
 
-            const edit = editingRideData[ride.id] || {};
-            const canEditSeats = ride.status === 0 || ride.status === 1;
+          return (
 
-            return (
+            <div key={ride.id} style={card}>
 
-              <div
-                key={ride.id}
-                style={{
-                  border: "1px solid #ddd",
-                  padding: "15px",
-                  marginBottom: "12px",
-                  maxWidth: "520px",
-                  borderRadius: "8px"
-                }}
-              >
+              <div style={columns}>
 
-                <p><strong>Route:</strong> {ride.fromCityName} → {ride.toCityName}</p>
+                {/* LEFT COLUMN */}
 
-                <p>
-                  <strong>Departure:</strong>{" "}
-                  {new Date(ride.departureTime).toLocaleString()}
-                </p>
+                <div style={column}>
 
-                <p><strong>Seats:</strong></p>
+                  <p><strong>Route:</strong> {ride.fromCityName} → {ride.toCityName}</p>
+                  <p><strong>Departure:</strong> {new Date(ride.departureTime).toLocaleString()}</p>
 
-                {canEditSeats ? (
-                  <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                    <input
-                      type="number"
-                      value={editingSeats[ride.id] ?? ride.availableSeats}
-                      onChange={(e) =>
-                        handleSeatChange(ride.id, e.target.value)
-                      }
-                      style={{ width: "70px" }}
-                    />
+                  <p><strong>Seats:</strong></p>
 
-                    <button onClick={() => handleSeatSave(ride.id)}>
-                      Save
-                    </button>
-                  </div>
-                ) : (
-                  <p>{ride.availableSeats}</p>
-                )}
+                  {canEditSeats && (
+                    <div style={inlineRow}>
+                      <input
+                        type="number"
+                        value={editingSeats[ride.id] ?? ride.availableSeats}
+                        onChange={(e) =>
+                          handleSeatChange(ride.id, e.target.value)
+                        }
+                        style={smallInput}
+                      />
 
-                <p><strong>Price:</strong> {ride.pricePerSeat}</p>
-
-                <div style={{ marginTop: "10px" }}>
-                  <strong>Car Details</strong>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: "5px", marginTop: "5px" }}>
-
-                    <input
-                      placeholder="Car Make"
-                      value={edit.carMake ?? ride.carMake}
-                      onChange={(e) => handleRideFieldChange(ride.id, "carMake", e.target.value)}
-                    />
-
-                    <input
-                      placeholder="Car Model"
-                      value={edit.carModel ?? ride.carModel}
-                      onChange={(e) => handleRideFieldChange(ride.id, "carModel", e.target.value)}
-                    />
-
-                    <input
-                      type="number"
-                      placeholder="Car Year"
-                      value={edit.carYear ?? ride.carYear}
-                      onChange={(e) => handleRideFieldChange(ride.id, "carYear", e.target.value)}
-                    />
-
-                    <input
-                      placeholder="Car Color"
-                      value={edit.carColor ?? ride.carColor}
-                      onChange={(e) => handleRideFieldChange(ride.id, "carColor", e.target.value)}
-                    />
-
-                    <input
-                      placeholder="License Plate"
-                      value={edit.licensePlate ?? ride.licensePlate}
-                      onChange={(e) => handleRideFieldChange(ride.id, "licensePlate", e.target.value)}
-                    />
-
-                  </div>
-                </div>
-
-                <p><strong>Status:</strong> {getStatusLabel(ride.status)}</p>
-
-                {ride.passengers && ride.passengers.length > 0 && (
-
-                  <div style={{ marginTop: "10px" }}>
-
-                    <strong>Passengers:</strong>
-
-                    <div style={{
-                      display: "flex",
-                      gap: "8px",
-                      marginTop: "5px",
-                      flexWrap: "wrap"
-                    }}>
-
-                      {ride.passengers.map(p => (
-
-                        <div
-                          key={p.id}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "6px"
-                          }}
-                        >
-
-                          <img
-                            src={
-                              p.profilePictureUrl
-                                ? `https://localhost:7261${p.profilePictureUrl}`
-                                : "/default-avatar.png"
-                            }
-                            style={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: "50%",
-                              cursor: "pointer"
-                            }}
-                            onClick={() => navigate(`/users/${p.id}/reviews`)}
-                          />
-
-                          <span
-                            style={{ cursor: "pointer" }}
-                            onClick={() => navigate(`/users/${p.id}/reviews`)}
-                          >
-                            {p.name} {p.lastName}
-                          </span>
-
-                        </div>
-
-                      ))}
-
+                      <button style={{width: "50%"}} className="primary-button" onClick={() => handleSeatSave(ride.id)}>
+                        Save seat count
+                      </button>
                     </div>
+                  )}
 
-                  </div>
+                  <p><strong>Price:</strong> {ride.pricePerSeat}</p>
 
-                )}
+                  <strong style={sectionTitle}>Car Details</strong>
 
-                <div style={{ marginTop: "10px" }}>
-                  <strong>Additional passengers:</strong>
+                  <input style={input} value={edit.carMake ?? ride.carMake}
+                    onChange={(e) => handleRideFieldChange(ride.id,"carMake",e.target.value)} />
+
+                  <input style={input} value={edit.carModel ?? ride.carModel}
+                    onChange={(e) => handleRideFieldChange(ride.id,"carModel",e.target.value)} />
+
+                  <input style={input} value={edit.carYear ?? ride.carYear}
+                    onChange={(e) => handleRideFieldChange(ride.id,"carYear",e.target.value)} />
+
+                  <input style={input} value={edit.carColor ?? ride.carColor}
+                    onChange={(e) => handleRideFieldChange(ride.id,"carColor",e.target.value)} />
+
+                  <input style={input} value={edit.licensePlate ?? ride.licensePlate}
+                    onChange={(e) => handleRideFieldChange(ride.id,"licensePlate",e.target.value)} />
+
+                  <strong style={sectionTitle}>Additional passengers</strong>
 
                   {(edit.externalPassengers ?? ride.externalPassengers ?? []).map(p => (
 
-                    <div key={p.id} style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
+                    <div key={p.id} style={inlineRow}>
 
-                      <input
-                        placeholder="Name"
+                      <input style={input}
                         value={p.name}
                         onChange={(e) =>
-                          updateExternalPassenger(ride.id, p.id, "name", e.target.value)
+                          updateExternalPassenger(ride.id,p.id,"name",e.target.value)
                         }
                       />
 
-                      <input
-                        placeholder="Last Name"
+                      <input style={input}
                         value={p.lastName}
                         onChange={(e) =>
-                          updateExternalPassenger(ride.id, p.id, "lastName", e.target.value)
+                          updateExternalPassenger(ride.id,p.id,"lastName",e.target.value)
                         }
                       />
 
@@ -563,139 +399,135 @@ export default function DriverRides() {
 
                   ))}
 
-                  <button
-                    style={{ marginTop: "6px" }}
-                    onClick={() => addExternalPassenger(ride.id)}
-                  >
+                  <button className="primary-button" onClick={() => addExternalPassenger(ride.id)}>
                     Add Passenger
                   </button>
 
-                </div>
+                  <button className="primary-button" onClick={() => saveDriverUpdate(ride)}>
+                    Save Ride Info
+                  </button>
 
-                <button
-                  style={{ marginTop: "10px" }}
-                  onClick={() => saveDriverUpdate(ride)}
-                >
-                  Save Ride Info
-                </button>
-
-                {ride.status === 1 && (
-
-                  <>
-                    <div style={{
-                      border: "1px solid #ccc",
-                      padding: "10px",
-                      marginTop: "12px",
-                      height: "150px",
-                      overflowY: "auto"
-                    }}>
-
-                      {(messages[ride.id] || []).map(m => (
-
-                        <div key={m.id} style={{ marginBottom: "6px" }}>
-                          <strong>{m.senderName}</strong>: {m.text}
-                        </div>
-
-                      ))}
-
-                    </div>
-
-                    <div style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
-
-                      <input
-                        type="text"
-                        value={texts[ride.id] || ""}
-                        onChange={(e) =>
-                          setTexts(prev => ({
-                            ...prev,
-                            [ride.id]: e.target.value
-                          }))
-                        }
-                        style={{ flex: 1 }}
-                      />
-
-                      <button onClick={() => sendMessage(ride.id)}>
-                        Send
-                      </button>
-
-                    </div>
-
-                  </>
-
-                )}
-
-                {rideRequests[ride.id] && rideRequests[ride.id].length > 0 && (
-
-                  <div style={{ marginTop: "12px" }}>
-
-                    <strong>Requests:</strong>
-
-                    {rideRequests[ride.id].map(req => (
-
-                      <div key={req.id} style={{ marginTop: "8px" }}>
-
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-
-                          <img
-                            src={
-                              req.passengerProfilePictureUrl
-                                ? `https://localhost:7261${req.passengerProfilePictureUrl}`
-                                : "/default-avatar.png"
-                            }
-                            style={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: "50%",
-                              cursor: "pointer"
-                            }}
-                            onClick={() => navigate(`/users/${req.passengerId}/reviews`)}
-                          />
-
-                          <span
-                            style={{ cursor: "pointer" }}
-                            onClick={() => navigate(`/users/${req.passengerId}/reviews`)}
-                          >
-                            {req.passengerName} {req.passengerLastName}
-                          </span>
-
-                        </div>
-
-                        <p>Status: {getRequestStatusLabel(req.status)}</p>
-
-                        {req.status === 0 && (
-                          <>
-                            <button onClick={() => handleAccept(req.id)}>Accept</button>
-                            <button onClick={() => handleReject(req.id, ride.id)}>Reject</button>
-                          </>
-                        )}
-
-                        {req.status === 1 && (
-                          <button onClick={() => handleKick(req.id)}>
-                            Kick Passenger
-                          </button>
-                        )}
-
-                      </div>
-
-                    ))}
-
-                  </div>
-
-                )}
-
-                <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
+                  <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
 
                   {ride.status === 0 && (
                     <>
-                      <button onClick={() => handleActivate(ride.id)}>Activate</button>
-                      <button onClick={() => handleCancel(ride.id)}>Cancel</button>
+                      <button className="primary-button" onClick={() => handleActivate(ride.id)}>
+                        Activate ride
+                      </button>
+                      <button style={{backgroundColor: "#FF0000"}} className="primary-button" onClick={() => handleCancel(ride.id)}>
+                        Cancel ride
+                      </button>
                     </>
                   )}
 
                   {ride.status === 1 && (
                     <>
-                      <button onClick={() => handleComplete(ride.id)}>Complete</button>
-                      <button onClick={() => handleCancel(ride.id)}>Cancel</button>
+                      <button className="primary-button" onClick={() => handleComplete(ride.id)}>
+                        Complete ride
+                      </button>
+                      <button style={{backgroundColor: "#FF0000"}} className="primary-button" onClick={() => handleCancel(ride.id)}>
+                        Cancel ride
+                      </button>
+                    </>
+                  )}
+
+                </div>
+
+                </div>
+
+                {/* MIDDLE COLUMN — REQUESTS */}
+
+                <div style={column}>
+
+                  <strong style={sectionTitle}>Requests</strong>
+
+                  {(rideRequests[ride.id] || []).map(req => (
+
+                    <div key={req.id} style={requestCard}>
+
+                      <div style={requestUserRow}>
+
+                        <img
+                          src={
+                            req.passengerProfilePictureUrl
+                              ? `https://localhost:7261${req.passengerProfilePictureUrl}`
+                              : "/default-avatar.png"
+                          }
+                          style={avatar}
+                          onClick={() => navigate(`/users/${req.passengerId}/reviews`)}
+                        />
+
+                        <span
+                          style={userName}
+                          onClick={() => navigate(`/users/${req.passengerId}/reviews`)}
+                        >
+                          {req.passengerName} {req.passengerLastName}
+                          {req.status === 2 && (
+                            <span style={rejectedLabel}>
+                              Rejected / Kicked
+                            </span>
+                          )}
+                        </span>
+
+                      </div>
+
+                      {req.status === 0 && (
+                        <div style={buttonRow}>
+                          <button className="secondary-button" onClick={() => handleAccept(req.id)}>Accept</button>
+                          <button className="secondary-button" onClick={() => handleReject(req.id, ride.id)}>Reject</button>
+                        </div>
+                      )}
+
+                      {req.status === 1 && (
+                        <button style={{width: "50%", backgroundColor: "#FF0000", color: "white", border: "none",}} className="secondary-button" onClick={() => handleKick(req.id)}>
+                          Kick Passenger
+                        </button>
+                      )}
+
+                    </div>
+
+                  ))}
+
+                </div>
+
+                {/* RIGHT COLUMN — CHAT */}
+
+                <div style={column}>
+
+                  {ride.status === 1 && (
+                    <>
+                      <div style={chatBox}>
+                        {(messages[ride.id] || []).map(m => (
+                          <div key={m.id}>
+                            <strong>{m.senderName}</strong>: {m.text}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div style={chatInputRow}>
+
+                        <input
+                          value={texts[ride.id] || ""}
+                          onChange={(e) =>
+                            setTexts(prev => ({
+                              ...prev,
+                              [ride.id]: e.target.value
+                            }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              sendMessage(ride.id);
+                            }
+                          }}
+                          style={chatInput}
+                        />
+
+                        <button className="primary-button" onClick={() => sendMessage(ride.id)}>
+                          Send
+                        </button>
+
+                      </div>
                     </>
                   )}
 
@@ -703,14 +535,129 @@ export default function DriverRides() {
 
               </div>
 
-            );
+            </div>
 
-          })
+          );
 
-        )}
+        })}
 
       </div>
-
     </>
   );
+
 }
+
+const page = {
+  padding: "40px",
+  maxWidth: "1300px",
+  margin: "0 auto"
+};
+
+const card = {
+  border: "1px solid #E5E7EB",
+  borderRadius: "12px",
+  padding: "24px",
+  marginBottom: "24px",
+  background: "white",
+  boxShadow: "0 3px 10px rgba(0,0,0,0.06)"
+};
+
+const columns = {
+  display: "flex",
+  gap: "28px"
+};
+
+const column = {
+  flex: 1,
+  display: "flex",
+  flexDirection: "column",
+  gap: "12px"
+};
+
+const sectionTitle = {
+  marginTop: "8px",
+  fontWeight: "600"
+};
+
+const input = {
+  padding: "7px 10px",
+  borderRadius: "6px",
+  border: "1px solid #D1D5DB"
+};
+
+const smallInput = {
+  width: "80px",
+  padding: "6px",
+  borderRadius: "6px",
+  border: "1px solid #D1D5DB"
+};
+
+const inlineRow = {
+  display: "flex",
+  gap: "8px",
+  alignItems: "center"
+};
+
+const requestCard = {
+  border: "1px solid #E5E7EB",
+  padding: "10px",
+  borderRadius: "8px",
+  display: "flex",
+  flexDirection: "column",
+  gap: "8px",
+  background: "#FAFAFA"
+};
+
+const requestUserRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px"
+};
+
+const avatar = {
+  width: 36,
+  height: 36,
+  borderRadius: "50%",
+  objectFit: "cover",
+  cursor: "pointer",
+  border: "2px solid #E5E7EB"
+};
+
+const userName = {
+  cursor: "pointer",
+  color: "#1E3A8A",
+  fontWeight: "500"
+};
+
+const buttonRow = {
+  display: "flex",
+  gap: "8px"
+};
+
+const chatBox = {
+  border: "1px solid #D1D5DB",
+  borderRadius: "8px",
+  height: "220px",
+  overflowY: "auto",
+  padding: "10px",
+  background: "#FAFAFA"
+};
+
+const chatInputRow = {
+  display: "flex",
+  gap: "8px"
+};
+
+const chatInput = {
+  flex: 1,
+  padding: "8px",
+  borderRadius: "6px",
+  border: "1px solid #D1D5DB"
+};
+
+const rejectedLabel = {
+  marginLeft: "6px",
+  fontSize: "12px",
+  color: "#dc2626",
+  fontWeight: "600"
+};

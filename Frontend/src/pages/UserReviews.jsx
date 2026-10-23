@@ -10,27 +10,27 @@ function UserReviews() {
   const [profile, setProfile] = useState(null);
 
   useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await api.get(`/users/${userId}`);
+        setProfile(res.data);
+      } catch (err) {
+        console.error("PROFILE ERROR:", err);
+      }
+    };
+
+    const fetchReviews = async () => {
+      try {
+        const res = await api.get(`/ratings/user/${userId}`);
+        setReviews(res.data || []);
+      } catch (err) {
+        console.error("REVIEWS ERROR:", err);
+      }
+    };
+
     fetchProfile();
     fetchReviews();
   }, [userId]);
-
-  const fetchProfile = async () => {
-    try {
-      const res = await api.get(`/users/${userId}`);
-      setProfile(res.data);
-    } catch (err) {
-      console.error("PROFILE ERROR:", err);
-    }
-  };
-
-  const fetchReviews = async () => {
-    try {
-      const res = await api.get(`/ratings/user/${userId}`);
-      setReviews(res.data || []);
-    } catch (err) {
-      console.error("REVIEWS ERROR:", err);
-    }
-  };
 
   return (
     <>
@@ -72,7 +72,7 @@ function UserReviews() {
                 </div>
 
                 <div style={{ marginTop: "5px" }}>
-                  ⭐ {profile.averageRating.toFixed(2)} ({profile.toatalRatings} reviews)
+                  ⭐ {profile.averageRating.toFixed(2)} ({profile.totalRatings} reviews)
                 </div>
               </div>
             </div>

@@ -15,8 +15,6 @@ namespace RideVasil.Domain.Models
         public string Email { get; set; } = string.Empty;
         public string PasswordHash { get; set; } =  string.Empty;
         public string Phone { get; set; } = string.Empty;
-        public decimal AverageRating { get; set; } = 0;
-        public int ToatalRatings { get; set; } = 0;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public string? ProfilePictureUrl { get; set; }

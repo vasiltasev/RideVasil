@@ -78,15 +78,6 @@ public class RatingService : IRatingService
         };
 
         await _ratingRepository.AddAsync(rating);
-
-        var ratedUser = await _userRepository.GetByIdAsync(request.ToUserId);
-
-        if (ratedUser != null)
-        {
-            ratedUser.ToatalRatings += 1;
-
-            await _userRepository.UpdateAsync(ratedUser);
-        }
     }
     public async Task<List<RatingResponse>> GetForUserAsync(Guid userId)
     {

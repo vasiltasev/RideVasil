@@ -13,18 +13,20 @@ export default function UserProfile() {
     newPassword: ""
   });
 
-  useEffect(() => {
-    fetchUser();
-  }, []);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const fetchUser = async () => {
-    try {
-      const res = await api.get("/users/me");
-      setUser(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const res = await api.get("/users/me");
+        setUser(res.data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchUser();
+  }, [refreshKey]);
 
   const handlePasswordChange = (e) => {
     setPasswordForm({
@@ -62,7 +64,7 @@ export default function UserProfile() {
       });
 
       alert("Profile picture updated");
-      fetchUser();
+      setRefreshKey(k => k + 1);
     } catch (err) {
       console.error(err);
     }
@@ -79,92 +81,209 @@ export default function UserProfile() {
     <>
       <Navbar />
 
-      <div style={{ padding: "30px", maxWidth: "700px", margin: "0 auto" }}>
-        <h2>User Profile</h2>
+      <div style={pageContainer}>
 
-        <div
-          style={{
-            marginTop: "30px",
-            display: "flex",
-            gap: "40px",
-            alignItems: "flex-start"
-          }}
-        >
-          <div>
+        <h2 style={pageTitle}>User Profile</h2>
+
+        {/* PROFILE CARD */}
+
+        <div style={profileCard}>
+
+          <div style={avatarSection}>
+
             <img
               src={
                 user.profilePictureUrl
                   ? `https://localhost:7261${user.profilePictureUrl}`
                   : "/default-avatar.png"
               }
-              style={{
-                width: "140px",
-                height: "140px",
-                borderRadius: "50%",
-                objectFit: "cover"
-              }}
+              style={avatar}
             />
 
-            <div style={{ marginTop: "10px" }}>
-              <input type="file" onChange={handleUpload} />
+            <input type="file" onChange={handleUpload} style={fileInput} />
+
+          </div>
+
+          <div style={userInfo}>
+
+            <div style={infoRow}>
+              <strong>Name:</strong> {user.name} {user.lastName}
             </div>
+
+            <div style={infoRow}>
+              <strong>Email:</strong> {user.email}
+            </div>
+
+            <div style={infoRow}>
+              <strong>Phone:</strong> {user.phone}
+            </div>
+
+            <div style={infoRow}>
+              <strong>Rating:</strong> {user.averageRating?.toFixed(2) || "N/A"}
+            </div>
+
+            <div style={infoRow}>
+              <strong>Total Ratings:</strong> {user.totalRatings}
+            </div>
+
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <strong>Name:</strong> {user.name} {user.lastName}
+        </div>
 
-            <strong>Email:</strong> {user.email}
+        {/* PASSWORD + LOGOUT ROW */}
 
-            <strong>Phone:</strong> {user.phone}
+        <div style={passwordRow}>
 
-            <strong>Rating:</strong> {user.averageRating?.toFixed(2)}
+          <div style={passwordCard}>
 
-            <strong>Total Ratings:</strong> {user.totalRatings}
+            <h3 style={{ color: "#1E3A8A" }}>Change Password</h3>
+
+            <input
+              type="password"
+              name="currentPassword"
+              placeholder="Current Password"
+              value={passwordForm.currentPassword}
+              onChange={handlePasswordChange}
+              style={input}
+            />
+
+            <input
+              type="password"
+              name="newPassword"
+              placeholder="New Password"
+              value={passwordForm.newPassword}
+              onChange={handlePasswordChange}
+              style={{ ...input, marginTop: "10px" }}
+            />
+
+            <button
+              onClick={handleChangePassword}
+              style={primaryButton}
+            >
+              Change Password
+            </button>
+
           </div>
+
+          <div style={logoutContainer}>
+            <button onClick={handleLogout} style={logoutButton}>
+              Logout
+            </button>
+          </div>
+
         </div>
 
-        <div style={{ marginTop: "40px", maxWidth: "350px" }}>
-          <h3>Change Password</h3>
-
-          <input
-            type="password"
-            name="currentPassword"
-            placeholder="Current Password"
-            value={passwordForm.currentPassword}
-            onChange={handlePasswordChange}
-            style={{ width: "100%", marginTop: "10px" }}
-          />
-
-          <input
-            type="password"
-            name="newPassword"
-            placeholder="New Password"
-            value={passwordForm.newPassword}
-            onChange={handlePasswordChange}
-            style={{ width: "100%", marginTop: "10px" }}
-          />
-
-          <button
-            onClick={handleChangePassword}
-            style={{ marginTop: "10px" }}
-          >
-            Change Password
-          </button>
-        </div>
-
-        <div style={{ marginTop: "40px" }}>
-          <button
-            onClick={handleLogout}
-            style={{
-              backgroundColor: "#ff4d4f",
-              color: "white",
-              padding: "8px 16px"
-            }}
-          >
-            Logout
-          </button>
-        </div>
       </div>
     </>
   );
 }
+
+/* PAGE */
+
+const pageContainer = {
+  padding: "40px",
+  maxWidth: "900px",
+  margin: "0 auto"
+};
+
+const pageTitle = {
+  color: "#1E3A8A"
+};
+
+/* PROFILE CARD */
+
+const profileCard = {
+  marginTop: "30px",
+  display: "flex",
+  gap: "40px",
+  alignItems: "center",
+  background: "white",
+  padding: "30px",
+  borderRadius: "12px",
+  boxShadow: "0 2px 10px rgba(0,0,0,0.08)"
+};
+
+const avatarSection = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: "10px"
+};
+
+const avatar = {
+  width: "140px",
+  height: "140px",
+  borderRadius: "50%",
+  objectFit: "cover",
+  border: "3px solid #1E3A8A"
+};
+
+const fileInput = {
+  fontSize: "13px"
+};
+
+const userInfo = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "10px",
+  fontSize: "15px"
+};
+
+const infoRow = {
+  display: "flex",
+  gap: "6px"
+};
+
+/* PASSWORD */
+
+const passwordRow = {
+  marginTop: "35px",
+  display: "flex",
+  gap: "25px",
+  alignItems: "flex-start"
+};
+
+const passwordCard = {
+  background: "white",
+  padding: "25px",
+  borderRadius: "10px",
+  boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
+  maxWidth: "400px",
+  width: "100%"
+};
+
+const input = {
+  width: "100%",
+  padding: "10px",
+  borderRadius: "6px",
+  border: "1px solid #ccc",
+  marginTop: "10px"
+};
+
+const primaryButton = {
+  marginTop: "12px",
+  width: "100%",
+  padding: "10px",
+  background: "#1E3A8A",
+  color: "white",
+  border: "none",
+  borderRadius: "6px",
+  cursor: "pointer"
+};
+
+/* LOGOUT */
+
+const logoutContainer = {
+  display: "flex",
+  alignItems: "center"
+};
+
+const logoutButton = {
+  backgroundColor: "#ff4d4f",
+  color: "white",
+  padding: "10px 20px",
+  border: "none",
+  borderRadius: "6px",
+  cursor: "pointer",
+  height: "42px"
+};

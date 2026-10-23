@@ -56,6 +56,9 @@ namespace RideVasil.Repositories.Implementations
                 .Include(r => r.ExternalPassengers)
                 .AsQueryable();
 
+            // Only rides that haven't departed yet
+            query = query.Where(r => r.DepartureTime > DateTime.UtcNow);
+
             // Status
             if (status.HasValue)
                 query = query.Where(r => r.Status == RideStatus.Active);

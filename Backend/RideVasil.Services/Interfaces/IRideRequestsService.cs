@@ -12,7 +12,6 @@ namespace RideVasil.Services.Interfaces
         Task CancelByPassengerAsync(Guid rideRequestId, Guid userId);
         Task CancelByDriverAsync(Guid rideRequestId, Guid userId);
         Task<List<RideRequestResponse>> GetMyRequestsAsync(Guid passengerId);
-        Task<List<RideRequestResponse>> GetDriverRequestsAsync(Guid driverId);
         Task<List<RideRequestResponse>> GetRequestsForRideAsync(Guid rideId, Guid userId);
 
         Task LeaveRideAsync(Guid rideId, Guid userId);

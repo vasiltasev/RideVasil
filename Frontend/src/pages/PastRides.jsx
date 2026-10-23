@@ -8,122 +8,191 @@ function PastRides() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    const fetchPastRides = async () => {
+      try {
+        const res = await api.get("/rides/completed-user-rides");
+        setRides(res.data);
+      } catch (err) {
+        console.error("Failed to load past rides", err);
+      }
+    };
+
     fetchPastRides();
   }, []);
-
-  const fetchPastRides = async () => {
-    try {
-      const res = await api.get("/rides/completed-user-rides");
-      setRides(res.data);
-    } catch (err) {
-      console.error("Failed to load past rides", err);
-    }
-  };
 
   return (
     <>
       <Navbar />
 
-      <div style={{ padding: "30px" }}>
-        <h2>Past Rides</h2>
+      <div style={pageStyle}>
+        <div style={container}>
 
-        {rides.length === 0 && <p>No past rides.</p>}
+          <h2 style={title}>Past Rides</h2>
 
-        {rides.map((ride) => (
-          <div
-            key={ride.id}
-            style={{
-              border: "1px solid #ccc",
-              padding: "20px",
-              marginBottom: "20px",
-              borderRadius: "8px",
-            }}
-          >
-            <h3>
-              {ride.fromCityName} → {ride.toCityName}
-            </h3>
+          {rides.length === 0 && <p>No past rides.</p>}
 
-            <p>
-              <strong>Departure:</strong>{" "}
-              {new Date(ride.departureTime).toLocaleString()}
-            </p>
+          {rides.map((ride) => (
+            <div key={ride.id} style={rideCard}>
 
-            <p>
-              <strong>Price per seat:</strong> {ride.pricePerSeat}
-            </p>
+              <h3 style={route}>
+                {ride.fromCityName} → {ride.toCityName}
+              </h3>
 
-            <p>
-              <strong>Driver:</strong>{" "}
-              <span
-                style={{ cursor: "pointer", color: "#4ea1ff" }}
-                onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-              >
-                {ride.driverName} {ride.driverLastName}
-              </span>
-            </p>
+              <div style={infoRow}>
+                <strong>Departure:</strong>
+                {new Date(ride.departureTime).toLocaleString()}
+              </div>
 
-            <p>
-              <strong>Car:</strong>{" "}
-              {ride.carMake} {ride.carModel} ({ride.carYear}) – {ride.carColor}
-            </p>
+              <div style={infoRow}>
+                <strong>Price per seat:</strong> {ride.pricePerSeat}
+              </div>
 
-            <p>
-              <strong>License Plate:</strong> {ride.licensePlate}
-            </p>
+              <div style={infoRow}>
+                <strong>Driver:</strong>
 
-            {ride.notes && (
-              <p>
-                <strong>Notes:</strong> {ride.notes}
-              </p>
-            )}
+                <span
+                  style={driverLink}
+                  onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
+                >
+                  {ride.driverName} {ride.driverLastName}
+                </span>
+              </div>
 
-            {/* REGISTERED PASSENGERS */}
-            {ride.passengers && ride.passengers.length > 0 && (
-              <div style={{ marginTop: "10px" }}>
-                <strong>Passengers:</strong>
+              <div style={infoRow}>
+                <strong>Car:</strong>
+                {ride.carMake} {ride.carModel} ({ride.carYear}) – {ride.carColor}
+              </div>
 
-                <div style={{ display: "flex", gap: "10px", marginTop: "5px" }}>
-                  {ride.passengers.map((p) => (
-                    <img
-                      key={p.id}
-                      title={`${p.name} ${p.lastName}`}
-                      src={
-                        p.profilePictureUrl
-                          ? `https://localhost:7261${p.profilePictureUrl}`
-                          : "/default-avatar.png"
-                      }
-                      style={{
-                        width: "35px",
-                        height: "35px",
-                        borderRadius: "50%",
-                        cursor: "pointer",
-                      }}
-                      onClick={() => navigate(`/users/${p.id}/reviews`)}
-                    />
-                  ))}
+              <div style={infoRow}>
+                <strong>License Plate:</strong> {ride.licensePlate}
+              </div>
+
+              {ride.notes && (
+                <div style={infoRow}>
+                  <strong>Notes:</strong> {ride.notes}
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* EXTERNAL PASSENGERS */}
-            {ride.externalPassengers && ride.externalPassengers.length > 0 && (
-              <div style={{ marginTop: "15px" }}>
-                <strong>Additional passengers (no account):</strong>
+              {/* REGISTERED PASSENGERS */}
 
-                <ul style={{ marginTop: "5px", paddingLeft: "18px" }}>
-                  {ride.externalPassengers.map((p) => (
-                    <li key={p.id}>
-                      {p.name} {p.lastName}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        ))}
+              {ride.passengers && ride.passengers.length > 0 && (
+                <div style={{ marginTop: "15px" }}>
+                  <strong>Passengers:</strong>
+
+                  <div style={passengerList}>
+                    {ride.passengers.map((p) => (
+                      <img
+                        key={p.id}
+                        title={`${p.name} ${p.lastName}`}
+                        src={
+                          p.profilePictureUrl
+                            ? `https://localhost:7261${p.profilePictureUrl}`
+                            : "/default-avatar.png"
+                        }
+                        style={passengerAvatar}
+                        onClick={() => navigate(`/users/${p.id}/reviews`)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* EXTERNAL PASSENGERS */}
+
+              {ride.externalPassengers && ride.externalPassengers.length > 0 && (
+                <div style={{ marginTop: "15px" }}>
+                  <strong>Additional passengers (no account):</strong>
+
+                  <ul style={externalList}>
+                    {ride.externalPassengers.map((p) => (
+                      <li key={p.id}>
+                        {p.name} {p.lastName}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+            </div>
+          ))}
+
+        </div>
       </div>
     </>
   );
 }
+
+/* PAGE */
+
+const pageStyle = {
+  background: "#F3F4F6",
+  minHeight: "100vh",
+  padding: "40px 20px",
+  display: "flex",
+  justifyContent: "center"
+};
+
+const container = {
+  width: "100%",
+  maxWidth: "900px"
+};
+
+const title = {
+  color: "#1E3A8A",
+  marginBottom: "25px"
+};
+
+/* RIDE CARD */
+
+const rideCard = {
+  background: "white",
+  border: "1px solid #E5E7EB",
+  padding: "22px",
+  marginBottom: "20px",
+  borderRadius: "10px",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.05)"
+};
+
+const route = {
+  marginBottom: "12px",
+  color: "#1E3A8A"
+};
+
+const infoRow = {
+  marginBottom: "6px",
+  fontSize: "15px"
+};
+
+/* DRIVER */
+
+const driverLink = {
+  cursor: "pointer",
+  color: "#1E3A8A",
+  marginLeft: "6px",
+  fontWeight: "500"
+};
+
+/* PASSENGERS */
+
+const passengerList = {
+  display: "flex",
+  gap: "10px",
+  marginTop: "8px",
+  flexWrap: "wrap"
+};
+
+const passengerAvatar = {
+  width: "38px",
+  height: "38px",
+  borderRadius: "50%",
+  objectFit: "cover",
+  cursor: "pointer",
+  border: "2px solid #E5E7EB"
+};
+
+const externalList = {
+  marginTop: "6px",
+  paddingLeft: "20px"
+};
 
 export default PastRides;

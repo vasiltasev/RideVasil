@@ -60,47 +60,6 @@ namespace RideVasil.Services.Implementations
         }
 
 
-        public async Task<List<RideRequestResponse>> GetDriverRequestsAsync(Guid driverId)
-        {
-            var rides = await _rideRepository.GetByDriverIdAsync(driverId);
-
-            var responses = new List<RideRequestResponse>();
-
-            foreach (var ride in rides)
-            {
-                var requests = await _rideRequestRepository.GetByRideIdAsync(ride.Id);
-
-                foreach (var request in requests)
-                {
-                    responses.Add(new RideRequestResponse
-                    {
-                        Id = request.Id,
-                        RideId = ride.Id,
-
-                        FromCityId = ride.FromCityId,
-                        ToCityId = ride.ToCityId,
-
-                        FromCityName = ride.FromCity.Name,
-                        ToCityName = ride.ToCity.Name,
-
-                        DriverName = ride.Driver.Name,
-                        DriverLastName = ride.Driver.LastName,
-                        DriverId = ride.Driver.Id,
-
-                        DepartureTime = ride.DepartureTime,
-                        Status = request.Status,
-                        RideStatus = ride.Status,
-
-                        PassengerName = request.Passenger?.Name ?? "Unknown",
-                        PassengerLastName = request.Passenger.LastName,
-                        PassengerProfilePictureUrl = request.Passenger.ProfilePictureUrl,
-                    });
-                }
-            }
-
-            return responses;
-        }
-
 
         public async Task<List<RideRequestResponse>> GetRequestsForRideAsync(Guid rideId, Guid userId)
         {

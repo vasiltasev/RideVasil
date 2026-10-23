@@ -37,10 +37,7 @@ const CreateRide = () => {
   };
 
   const addExternalPassenger = () => {
-    setExternalPassengers(prev => [
-      ...prev,
-      { name: "", lastName: "" }
-    ]);
+    setExternalPassengers(prev => [...prev, { name: "", lastName: "" }]);
   };
 
   const updateExternalPassenger = (index, field, value) => {
@@ -132,117 +129,217 @@ const CreateRide = () => {
     <>
       <Navbar />
 
-      <div style={{ padding: "30px", maxWidth: "500px", margin: "auto" }}>
-        <h2>Create Ride</h2>
+      <div style={page}>
+        <div style={card}>
 
-        <form onSubmit={handleSubmit}>
+          <h2 style={title}>Create Ride</h2>
 
-          {/* FROM CITY */}
-          <div style={{ position: "relative" }}>
-            <input
-              value={fromCityInput}
-              placeholder="From city"
-              onChange={handleFromCityChange}
-              required
-              style={{ width: "100%", marginBottom: "10px" }}
-            />
+          <form onSubmit={handleSubmit}>
 
-            {fromSuggestions.length > 0 && (
-              <div style={{ position: "absolute", background: "white", width: "100%", border: "1px solid #ccc", zIndex: 10 }}>
-                {fromSuggestions.map(city => (
-                  <div
-                    key={city.id}
-                    onClick={() => selectFromCity(city)}
-                    style={{ padding: "8px", cursor: "pointer", color: "black" }}
-                  >
-                    {city.name}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* TO CITY */}
-          <div style={{ position: "relative" }}>
-            <input
-              value={toCityInput}
-              placeholder="To city"
-              onChange={handleToCityChange}
-              required
-              style={{ width: "100%", marginBottom: "10px" }}
-            />
-
-            {toSuggestions.length > 0 && (
-              <div style={{ position: "absolute", background: "white", width: "100%", border: "1px solid #ccc", zIndex: 10 }}>
-                {toSuggestions.map(city => (
-                  <div
-                    key={city.id}
-                    onClick={() => selectToCity(city)}
-                    style={{ padding: "8px", cursor: "pointer", color: "black" }}
-                  >
-                    {city.name}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <input type="datetime-local" name="departureTime" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          <input name="availableSeats" placeholder="Seats" type="number" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          <input name="pricePerSeat" placeholder="Price per seat" type="number" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          <input name="notes" placeholder="Notes (optional)" onChange={handleChange} style={{ width: "100%", marginBottom: "10px" }} />
-
-          {/* CAR DETAILS */}
-          <h3>Car Details</h3>
-
-          <input name="carMake" placeholder="Car Make" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          <input name="carModel" placeholder="Car Model" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          <input name="carYear" placeholder="Car Year" type="number" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          <input name="licensePlate" placeholder="License Plate" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          <input name="carColor" placeholder="Car Color" onChange={handleChange} required style={{ width: "100%", marginBottom: "10px" }} />
-
-          {/* EXTERNAL PASSENGERS */}
-          <h3>Passengers without account</h3>
-
-          {externalPassengers.map((p, index) => (
-            <div key={index} style={{ display: "flex", gap: "5px", marginBottom: "8px" }}>
+            {/* FROM CITY */}
+            <div style={fieldWrapper}>
               <input
-                placeholder="Name"
-                value={p.name}
-                onChange={(e) => updateExternalPassenger(index, "name", e.target.value)}
+                value={fromCityInput}
+                placeholder="From city"
+                onChange={handleFromCityChange}
+                required
+                style={input}
               />
 
-              <input
-                placeholder="Last Name"
-                value={p.lastName}
-                onChange={(e) => updateExternalPassenger(index, "lastName", e.target.value)}
-              />
-
-              <button type="button" onClick={() => removeExternalPassenger(index)}>
-                X
-              </button>
+              {fromSuggestions.length > 0 && (
+                <div style={suggestions}>
+                  {fromSuggestions.map(city => (
+                    <div
+                      key={city.id}
+                      onClick={() => selectFromCity(city)}
+                      style={suggestionItem}
+                    >
+                      {city.name}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
 
-          <button type="button" onClick={addExternalPassenger} style={{ marginBottom: "15px" }}>
-            Add Passenger
-          </button>
+            {/* TO CITY */}
+            <div style={fieldWrapper}>
+              <input
+                value={toCityInput}
+                placeholder="To city"
+                onChange={handleToCityChange}
+                required
+                style={input}
+              />
 
-          <button type="submit" style={{ width: "100%", padding: "10px" }}>
-            Create Ride
-          </button>
+              {toSuggestions.length > 0 && (
+                <div style={suggestions}>
+                  {toSuggestions.map(city => (
+                    <div
+                      key={city.id}
+                      onClick={() => selectToCity(city)}
+                      style={suggestionItem}
+                    >
+                      {city.name}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
-        </form>
+            <input type="datetime-local" name="departureTime" onChange={handleChange} required style={input}/>
+            <input name="availableSeats" placeholder="Seats" type="number" onChange={handleChange} required style={input}/>
+            <input name="pricePerSeat" placeholder="Price per seat" type="number" onChange={handleChange} required style={input}/>
+            <input name="notes" placeholder="Notes (optional)" onChange={handleChange} style={input}/>
+
+            {/* CAR DETAILS */}
+            <h3 style={section}>Car Details</h3>
+
+            <input name="carMake" placeholder="Car Make" onChange={handleChange} required style={input}/>
+            <input name="carModel" placeholder="Car Model" onChange={handleChange} required style={input}/>
+            <input name="carYear" placeholder="Car Year" type="number" onChange={handleChange} required style={input}/>
+            <input name="licensePlate" placeholder="License Plate" onChange={handleChange} required style={input}/>
+            <input name="carColor" placeholder="Car Color" onChange={handleChange} required style={input}/>
+
+            {/* EXTERNAL PASSENGERS */}
+            <h3 style={section}>Passengers without account</h3>
+
+            {externalPassengers.map((p, index) => (
+              <div key={index} style={passengerRow}>
+                <input
+                  placeholder="Name"
+                  value={p.name}
+                  style={inputSmall}
+                  onChange={(e) => updateExternalPassenger(index, "name", e.target.value)}
+                />
+
+                <input
+                  placeholder="Last Name"
+                  value={p.lastName}
+                  style={inputSmall}
+                  onChange={(e) => updateExternalPassenger(index, "lastName", e.target.value)}
+                />
+
+                <button type="button" style={removeButton} onClick={() => removeExternalPassenger(index)}>
+                  ✕
+                </button>
+              </div>
+            ))}
+
+            <button type="button" onClick={addExternalPassenger} style={addPassengerBtn}>
+              Add Passenger
+            </button>
+
+            <button type="submit" style={submitBtn}>
+              Create Ride
+            </button>
+
+          </form>
+
+        </div>
       </div>
     </>
   );
 };
 
 export default CreateRide;
+
+/* STYLES */
+
+const page = {
+  padding: "40px",
+  display: "flex",
+  justifyContent: "center"
+};
+
+const card = {
+  width: "100%",
+  maxWidth: "520px",
+  background: "white",
+  padding: "28px",
+  borderRadius: "12px",
+  border: "1px solid #E5E7EB",
+  boxShadow: "0 4px 14px rgba(0,0,0,0.08)"
+};
+
+const title = {
+  marginBottom: "20px",
+  color: "#1E3A8A"
+};
+
+const section = {
+  marginTop: "18px",
+  marginBottom: "10px",
+  fontWeight: "600"
+};
+
+const fieldWrapper = {
+  position: "relative",
+  marginBottom: "12px"
+};
+
+const input = {
+  width: "100%",
+  padding: "9px 11px",
+  borderRadius: "6px",
+  border: "1px solid #D1D5DB",
+  marginBottom: "10px"
+};
+
+const inputSmall = {
+  flex: 1,
+  padding: "7px 9px",
+  borderRadius: "6px",
+  border: "1px solid #D1D5DB"
+};
+
+const suggestions = {
+  position: "absolute",
+  width: "100%",
+  background: "white",
+  border: "1px solid #ccc",
+  borderRadius: "6px",
+  boxShadow: "0 4px 10px rgba(0,0,0,0.1)",
+  zIndex: 10
+};
+
+const suggestionItem = {
+  padding: "8px 10px",
+  cursor: "pointer"
+};
+
+const passengerRow = {
+  display: "flex",
+  gap: "6px",
+  marginBottom: "8px"
+};
+
+const removeButton = {
+  background: "#ef4444",
+  color: "white",
+  border: "none",
+  borderRadius: "6px",
+  padding: "6px 10px",
+  cursor: "pointer"
+};
+
+const addPassengerBtn = {
+  marginTop: "5px",
+  marginBottom: "18px",
+  padding: "8px 12px",
+  borderRadius: "6px",
+  border: "none",
+  background: "#1E3A8A",
+  color: "white",
+  cursor: "pointer"
+};
+
+const submitBtn = {
+  width: "100%",
+  padding: "12px",
+  borderRadius: "8px",
+  border: "none",
+  background: "#1E3A8A",
+  color: "white",
+  fontWeight: "600",
+  cursor: "pointer"
+};

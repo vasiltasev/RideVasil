@@ -20,48 +20,48 @@ function Navbar() {
   }, []);
 
   return (
-    <div style={navbarStyle}>
-      <div style={logoStyle} onClick={() => navigate("/")}>
-        RideVasil
+    <div style={navbar}>
+      <div style={logo} onClick={() => navigate("/")}>
+        Ride Fixer
       </div>
 
-      <div style={menuContainer}>
-        <button style={navButton} onClick={() => navigate("/")}>
+      <div style={menu}>
+        <button className="nav-button" onClick={() => navigate("/")}>
           Search Ride
         </button>
 
-        <button style={navButton} onClick={() => navigate("/create-ride")}>
+        <button className="nav-button" onClick={() => navigate("/create-ride")}>
           Create Ride
         </button>
 
-        <button style={navButton} onClick={() => navigate("/upcoming-rides")}>
+        <button className="nav-button" onClick={() => navigate("/upcoming-rides")}>
           Upcoming Rides
         </button>
 
-        <button style={navButton} onClick={() => navigate("/past-rides")}>
+        <button className="nav-button"   onClick={() => navigate("/past-rides")}>
           Past Rides
         </button>
 
-        <button style={navButton} onClick={() => navigate("/rate-rides")}>
+        <button className="nav-button" onClick={() => navigate("/rate-rides")}>
           Rate Rides
         </button>
 
-        <button style={navButton} onClick={() => navigate("/my-requests")}>
+        <button className="nav-button"   onClick={() => navigate("/my-requests")}>
           My Sent Requests
         </button>
 
-        <button style={navButton} onClick={() => navigate("/my-rides")}>
+        <button className="nav-button" onClick={() => navigate("/my-rides")}>
           My Posted Rides
         </button>
 
-        <button style={navButton} onClick={() => navigate("/profile")}>
+        <button className="nav-button"   onClick={() => navigate("/profile")}>
           Profile
         </button>
 
         {user && user.profilePictureUrl && (
           <img
             src={`https://localhost:7261${user.profilePictureUrl}`}
-            style={avatarStyle}
+            style={avatar}
             onClick={() => navigate("/profile")}
           />
         )}
@@ -70,54 +70,40 @@ function Navbar() {
   );
 }
 
-const navbarStyle = {
+const navbar = {
   width: "100%",
-  backgroundColor: "#0a0a0a",
-  borderBottom: "2px solid #c1121f",
-  padding: "10px 20px",
-  boxSizing: "border-box",
+  background: "#1E3A8A",
+  color: "white",
+  padding: "12px 24px",
+  paddingRight: "10%",
   display: "flex",
-  alignItems: "center",
   justifyContent: "space-between",
+  alignItems: "center",
   flexWrap: "wrap",
   gap: "10px",
-  position: "sticky",
-  top: 0,
-  zIndex: 1000
+  boxSizing: "border-box"
 };
 
-const logoStyle = {
+const logo = {
   fontSize: "22px",
   fontWeight: "bold",
-  color: "#c1121f",
   cursor: "pointer"
 };
 
-const menuContainer = {
+const menu = {
   display: "flex",
-  alignItems: "center",
   flexWrap: "wrap",
   gap: "10px",
-  justifyContent: "flex-end"
+  alignItems: "center"
 };
 
-const navButton = {
-  backgroundColor: "transparent",
-  color: "#e5e5e5",
-  border: "1px solid #c1121f",
-  padding: "6px 12px",
-  borderRadius: "6px",
-  cursor: "pointer",
-  fontSize: "13px"
-};
-
-const avatarStyle = {
+const avatar = {
   width: 36,
   height: 36,
   borderRadius: "50%",
   objectFit: "cover",
   cursor: "pointer",
-  border: "2px solid #c1121f"
+  border: "2px solid white"
 };
 
 export default Navbar;

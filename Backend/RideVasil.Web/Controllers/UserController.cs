@@ -43,6 +43,7 @@ namespace RideVasil.Web.Controllers
             return Ok(response);
         }
 
+        [Authorize]
         [HttpPost("upload-profile-picture")]
         public async Task<IActionResult> UploadProfilePicture(IFormFile file)
         {
@@ -70,6 +71,7 @@ namespace RideVasil.Web.Controllers
             return Ok(new { profilePictureUrl = url });
         }
 
+        [Authorize]
         [HttpGet("me")]
         public async Task<IActionResult> GetCurrentUser()
         {

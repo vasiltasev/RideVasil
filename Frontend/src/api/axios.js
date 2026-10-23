@@ -19,7 +19,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    // A failed login is also a 401; let the login page show the error instead of reloading
+    const isLoginRequest = error.config?.url?.toLowerCase().includes("/users/login");
+
+    if (error.response && error.response.status === 401 && !isLoginRequest) {
       localStorage.removeItem("token");
       window.location.href = "/login";
     }
