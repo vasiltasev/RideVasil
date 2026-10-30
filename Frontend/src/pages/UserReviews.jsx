@@ -1,136 +1,413 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { HeartHandshake, Search, Star } from "lucide-react";
 import api from "../api/axios";
 import Navbar from "../components/Navbar";
+import Avatar from "../components/ui/Avatar";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import StarRating from "../components/ui/StarRating";
+
+const API_HOST = "https://localhost:7261";
+const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function UserReviews() {
   const { userId } = useParams();
+  const navigate = useNavigate();
 
-  const [reviews, setReviews] = useState([]);
-  const [profile, setProfile] = useState(null);
+  // each result remembers which user it belongs to, so following a reviewer link
+  // never shows the previous person's data while the new page loads
+  const [reviewsFor, setReviewsFor] = useState({ userId: null, list: [] });
+  const [profileFor, setProfileFor] = useState({ userId: null, data: null, notFound: false });
+  const [me, setMe] = useState(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         const res = await api.get(`/users/${userId}`);
-        setProfile(res.data);
+        setProfileFor({ userId, data: res.data, notFound: false });
       } catch (err) {
         console.error("PROFILE ERROR:", err);
+        setProfileFor({ userId, data: null, notFound: true });
       }
     };
 
     const fetchReviews = async () => {
       try {
         const res = await api.get(`/ratings/user/${userId}`);
-        setReviews(res.data || []);
+        // newest first
+        const sorted = [...(res.data || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        setReviewsFor({ userId, list: sorted });
       } catch (err) {
         console.error("REVIEWS ERROR:", err);
       }
     };
 
+    // used only to say "Your reviews" on your own page
+    const fetchMe = async () => {
+      try {
+        const res = await api.get("/users/me");
+        setMe(res.data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
     fetchProfile();
     fetchReviews();
+    fetchMe();
   }, [userId]);
 
+  const profile = profileFor.userId === userId ? profileFor.data : null;
+  const notFound = profileFor.userId === userId && profileFor.notFound;
+  const reviews = reviewsFor.userId === userId ? reviewsFor.list : [];
+
+  const isMe = me && profile && me.id === profile.id;
+  const fullName = profile ? `${profile.name} ${profile.lastName}` : "";
+  const hasRating = profile && profile.totalRatings > 0;
+
   return (
-    <>
+    <div style={background}>
       <Navbar />
 
-      <div style={{ padding: "30px", maxWidth: "700px", margin: "auto" }}>
+      <div className="rf-page" style={page}>
 
-        {profile && (
-          <div
-            style={{
-              border: "1px solid #ddd",
-              padding: "20px",
-              borderRadius: "8px",
-              marginBottom: "25px"
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
-
-              <img
-                src={
-                  profile.profilePictureUrl
-                    ? `https://localhost:7261${profile.profilePictureUrl}`
-                    : "/default-avatar.png"
-                }
-                alt="avatar"
-                style={{
-                  width: "80px",
-                  height: "80px",
-                  borderRadius: "50%",
-                  objectFit: "cover"
-                }}
-              />
-
-              <div>
-                <h2 style={{ margin: 0 }}>{profile.name} {profile.lastName}</h2>
-
-                <div style={{ color: "#777", fontSize: "14px" }}>
-                  {profile.gender} • {profile.age} years old
-                </div>
-
-                <div style={{ marginTop: "5px" }}>
-                  ⭐ {profile.averageRating.toFixed(2)} ({profile.totalRatings} reviews)
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                gap: "40px",
-                marginTop: "20px",
-                fontSize: "14px"
-              }}
-            >
-              <div>
-                <strong>{profile.driverCompletedRides}</strong>
-                <div>Driver rides</div>
-              </div>
-
-              <div>
-                <strong>{profile.passengerCompletedRides}</strong>
-                <div>Passenger rides</div>
-              </div>
-            </div>
-          </div>
+        {notFound && (
+          <Card style={emptyState}>
+            <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
+            <h2 style={cardTitle}>This profile couldn’t be found</h2>
+            <p style={emptyText}>The link may be wrong, or the account no longer exists.</p>
+            <Button variant="secondary" icon={Search} onClick={() => navigate("/")}>
+              Back to search
+            </Button>
+          </Card>
         )}
 
-        <h3>Reviews</h3>
+        {!notFound && !profile && <p style={mutedText}>Loading reviews…</p>}
 
-        {reviews.length === 0 && <p>No reviews yet.</p>}
+        {profile && (
+          <>
+            {/* PAGE INTRODUCTION */}
 
-        {reviews.map(r => (
-          <div
-            key={r.id}
-            style={{
-              border: "1px solid #ddd",
-              padding: "15px",
-              marginBottom: "10px",
-              borderRadius: "6px"
-            }}
-          >
-            <div style={{ fontWeight: "bold" }}>
-              {r.score} ⭐
-            </div>
-
-            {r.comment && (
-              <p style={{ marginTop: "8px" }}>
-                {r.comment}
+            <div>
+              <div style={eyebrow}>REVIEWS</div>
+              <h1 style={pageTitle}>{isMe ? "Your reviews" : `What people say about ${profile.name}`}</h1>
+              <p style={pageSubtitle}>
+                {isMe
+                  ? "Ratings and comments from people who shared a ride with you."
+                  : `Ratings and comments from people who shared a ride with ${profile.name}.`}
               </p>
-            )}
-
-            <div style={{ fontSize: "12px", color: "#777" }}>
-              {new Date(r.createdAt).toLocaleDateString()}
             </div>
-          </div>
-        ))}
+
+            <div className="rf-search-layout" style={layout}>
+
+              {/* REVIEWS LIST */}
+
+              <div style={mainColumn}>
+                <Card style={{ gap: "20px" }}>
+                  <h2 style={cardTitle}>Reviews ({reviews.length})</h2>
+
+                  {reviews.length === 0 && (
+                    <div style={emptyInline}>
+                      <div style={emptyIcon}><Star size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
+                      <h3 style={emptyTitle}>No reviews yet</h3>
+                      <p style={emptyText}>Reviews appear after completed rides.</p>
+                    </div>
+                  )}
+
+                  {reviews.map(r => (
+                    <div key={r.id} style={reviewBlock}>
+                      <div style={divider} />
+
+                      <div style={reviewTop}>
+                        <div style={reviewer} onClick={() => navigate(`/users/${r.fromUserId}/reviews`)}>
+                          <Avatar size={32} name={`${r.fromUserName} ${r.fromUserLastName}`} src={photo(r.fromUserProfilePictureUrl)} />
+                          <span style={strong}>{me && r.fromUserId === me.id ? "You" : `${r.fromUserName} ${r.fromUserLastName}`}</span>
+                        </div>
+                        <span style={mutedSmall}>{new Date(r.createdAt).toLocaleDateString()}</span>
+                      </div>
+
+                      <StarRating value={r.score} size={18} />
+
+                      {r.comment?.trim() && <p style={comment}>{r.comment}</p>}
+                    </div>
+                  ))}
+                </Card>
+              </div>
+
+              {/* SUMMARY */}
+
+              <div style={sideColumn}>
+                <Card style={{ gap: "20px" }}>
+                  <div style={summaryTop}>
+                    <Avatar size={112} name={fullName} src={photo(profile.profilePictureUrl)} />
+                    <div style={{ minWidth: 0 }}>
+                      <h2 style={cardTitle}>{fullName}</h2>
+                      <div style={mutedText}>
+                        {[profile.gender, profile.age ? `${profile.age} years` : null].filter(Boolean).join(" · ")}
+                      </div>
+                    </div>
+                  </div>
+
+                  {hasRating ? (
+                    <div style={ratingSummary}>
+                      <span style={ratingValue}>{profile.averageRating.toFixed(1)}</span>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                        <StarRating value={profile.averageRating} size={20} />
+                        <span style={mutedSmall}>
+                          Based on {profile.totalRatings} {profile.totalRatings === 1 ? "rating" : "ratings"}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={mutedText}>No ratings yet.</p>
+                  )}
+
+                  <div style={stats}>
+                    <div style={statTile}>
+                      <span style={statValue}>{profile.driverCompletedRides ?? 0}</span>
+                      <span style={mutedSmall}>rides as driver</span>
+                    </div>
+                    <div style={statTile}>
+                      <span style={statValue}>{profile.passengerCompletedRides ?? 0}</span>
+                      <span style={mutedSmall}>rides as passenger</span>
+                    </div>
+                  </div>
+                </Card>
+
+                <div style={note}>
+                  <HeartHandshake size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
+                  <span>Reviews are left after completed rides. Keep it kind, honest, and about the ride.</span>
+                </div>
+              </div>
+
+            </div>
+          </>
+        )}
 
       </div>
-    </>
+    </div>
   );
 }
 
 export default UserReviews;
+
+
+/* PAGE */
+
+const background = {
+  minHeight: "100%",
+  background: "var(--rf-page)"
+};
+
+const page = {
+  boxSizing: "border-box",
+  maxWidth: "1440px",
+  margin: "0 auto",
+  padding: "40px 56px 72px",
+  display: "flex",
+  flexDirection: "column",
+  gap: "32px",
+  fontFamily: "var(--rf-font)",
+  color: "var(--rf-text)"
+};
+
+const eyebrow = {
+  fontSize: "11px",
+  fontWeight: 700,
+  letterSpacing: "1.8px",
+  color: "var(--rf-text-accent)"
+};
+
+const pageTitle = {
+  margin: "10px 0 0",
+  fontFamily: "'Inter', var(--rf-font)",
+  fontSize: "40px",
+  fontWeight: 600,
+  lineHeight: 1.1,
+  color: "var(--rf-text)"
+};
+
+const pageSubtitle = {
+  margin: "10px 0 0",
+  fontSize: "16px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+const layout = {
+  display: "flex",
+  alignItems: "flex-start",
+  gap: "28px"
+};
+
+const mainColumn = {
+  flex: 1,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "24px"
+};
+
+const sideColumn = {
+  width: "440px",
+  flexShrink: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "20px"
+};
+
+
+/* REVIEWS */
+
+const cardTitle = {
+  margin: 0,
+  fontSize: "20px",
+  fontWeight: 700,
+  lineHeight: 1.45,
+  color: "var(--rf-text)"
+};
+
+const divider = {
+  height: "1px",
+  background: "var(--rf-border)"
+};
+
+const reviewBlock = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "12px"
+};
+
+const reviewTop = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "12px"
+};
+
+const reviewer = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px",
+  cursor: "pointer"
+};
+
+const strong = {
+  fontSize: "14px",
+  fontWeight: 700
+};
+
+const comment = {
+  margin: 0,
+  fontSize: "14px",
+  lineHeight: 1.45,
+  whiteSpace: "pre-line",
+  overflowWrap: "anywhere"
+};
+
+
+/* SUMMARY */
+
+const summaryTop = {
+  display: "flex",
+  alignItems: "center",
+  gap: "18px"
+};
+
+const ratingSummary = {
+  display: "flex",
+  alignItems: "center",
+  gap: "18px"
+};
+
+const ratingValue = {
+  fontSize: "40px",
+  fontWeight: 900,
+  letterSpacing: "-1px"
+};
+
+const stats = {
+  display: "flex",
+  gap: "12px"
+};
+
+const statTile = {
+  flex: 1,
+  display: "flex",
+  flexDirection: "column",
+  gap: "2px",
+  padding: "14px 16px",
+  borderRadius: "10px",
+  background: "var(--rf-muted)"
+};
+
+const statValue = {
+  fontSize: "20px",
+  fontWeight: 700
+};
+
+const note = {
+  display: "flex",
+  gap: "12px",
+  padding: "16px",
+  borderRadius: "10px",
+  background: "var(--rf-muted)",
+  fontSize: "12px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+const mutedText = {
+  margin: 0,
+  fontSize: "14px",
+  color: "var(--rf-text-secondary)"
+};
+
+const mutedSmall = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+
+/* EMPTY STATES */
+
+const emptyState = {
+  alignItems: "center",
+  textAlign: "center",
+  gap: "12px",
+  padding: "40px 32px"
+};
+
+const emptyInline = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  textAlign: "center",
+  gap: "10px",
+  padding: "24px 0"
+};
+
+const emptyIcon = {
+  width: "56px",
+  height: "56px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "12px",
+  background: "var(--rf-accent-soft)"
+};
+
+const emptyTitle = {
+  margin: 0,
+  fontSize: "18px",
+  fontWeight: 700
+};
+
+const emptyText = {
+  margin: 0,
+  maxWidth: "360px",
+  fontSize: "14px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};

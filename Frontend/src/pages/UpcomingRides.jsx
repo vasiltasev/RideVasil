@@ -1,7 +1,18 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ArrowRight, MapPin, Search, Star } from "lucide-react";
 import api from "../api/axios";
+import GroupChat from "../components/GroupChat";
 import Navbar from "../components/Navbar";
+import Avatar from "../components/ui/Avatar";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import RouteMap from "../components/ui/RouteMap";
+import StatusBadge from "../components/ui/StatusBadge";
+
+const API_HOST = "https://localhost:7261";
+const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function UpcomingRides() {
   const [rides, setRides] = useState([]);
@@ -9,11 +20,21 @@ function UpcomingRides() {
   const [texts, setTexts] = useState({});
   const [loading, setLoading] = useState(true);
 
+  const [me, setMe] = useState(null);
+  const [leaveTarget, setLeaveTarget] = useState(null);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveErrors, setLeaveErrors] = useState({});
+
   const navigate = useNavigate();
 
+  // load the rides once; re-running this on every rides change caused an endless request loop
   useEffect(() => {
     fetchUpcomingRides();
+    fetchMe();
+  }, []);
 
+  // refresh each ride's chat every 4 seconds
+  useEffect(() => {
     const interval = setInterval(() => {
       rides.forEach(r => fetchMessages(r.id));
     }, 4000);
@@ -32,6 +53,16 @@ function UpcomingRides() {
       console.error("UPCOMING RIDES ERROR:", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // used only to show your own chat messages on the right
+  const fetchMe = async () => {
+    try {
+      const res = await api.get("/users/me");
+      setMe(res.data);
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -66,323 +97,480 @@ function UpcomingRides() {
   };
 
   const handleLeaveRide = async (rideId) => {
+    setLeaving(true);
+
     try {
       await api.post(`/RideRequests/${rideId}/leave`);
       setRides(prev => prev.filter(r => r.id !== rideId));
+      setLeaveTarget(null);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to leave ride");
+      setLeaveErrors(prev => ({ ...prev, [rideId]: err.response?.data?.message || "Failed to leave ride" }));
+      setLeaveTarget(null);
+    } finally {
+      setLeaving(false);
     }
   };
 
-  if (loading)
-    return (
-      <>
-        <Navbar />
-        <div style={page}>
-          <p>Loading rides...</p>
-        </div>
-      </>
-    );
-
   return (
-    <>
+    <div style={background}>
       <Navbar />
 
-      <div style={page}>
-        <div style={container}>
+      <div className="rf-page" style={page}>
 
-          <h2 style={title}>Upcoming Rides</h2>
+        {/* PAGE INTRODUCTION */}
 
-          {rides.length === 0 && <p>You have no upcoming rides.</p>}
+        <div style={intro}>
+          <div>
+            <div style={eyebrow}>YOUR NEXT CHAPTER</div>
+            <h1 style={pageTitle}>Upcoming rides</h1>
+            <p style={pageSubtitle}>Your trip details, your fellow travelers, and the conversation — all in one place.</p>
+          </div>
+          {!loading && rides.length > 0 && (
+            <StatusBadge tone="accent">
+              {rides.length} upcoming {rides.length === 1 ? "ride" : "rides"}
+            </StatusBadge>
+          )}
+        </div>
 
-          {rides.map((ride) => (
-            <div key={ride.id} style={card}>
+        {loading && <p style={mutedText}>Loading rides…</p>}
 
-              <div style={twoColumnLayout}>
+        {!loading && rides.length === 0 && (
+          <Card style={emptyState}>
+            <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
+            <h2 style={cardTitle}>No upcoming rides yet</h2>
+            <p style={emptyText}>Rides where your seat is confirmed will show up here.</p>
+            <Button variant="secondary" icon={Search} onClick={() => navigate("/")}>
+              Find a ride
+            </Button>
+          </Card>
+        )}
 
-                {/* LEFT SIDE — RIDE INFO */}
+        {rides.map((ride) => {
 
-                <div style={leftPanel}>
+          const departure = new Date(ride.departureTime);
+          const members = [
+            { id: ride.driverId, name: `${ride.driverName} ${ride.driverLastName}`, url: ride.driverProfilePictureUrl },
+            ...(ride.passengers || []).map(p => ({ id: p.id, name: `${p.name} ${p.lastName}`, url: p.profilePictureUrl }))
+          ];
 
-                  <div style={driverRow}>
-                    <img
-                      src={
-                        ride.driverProfilePictureUrl
-                          ? `https://localhost:7261${ride.driverProfilePictureUrl}`
-                          : "/default-avatar.png"
-                      }
-                      style={avatar}
-                      onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                    />
+          return (
+            <div key={ride.id} className="rf-search-layout" style={layout}>
 
-                    <strong
-                      style={driverName}
-                      onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                    >
-                      {ride.driverName} {ride.driverLastName}
-                    </strong>
+              {/* LEFT — RIDE INFO */}
+
+              <div style={mainColumn}>
+
+                <Card>
+                  <div style={cardTop}>
+                    <span style={eyebrow}>YOUR SHARED JOURNEY</span>
+                    <StatusBadge tone="success">Upcoming</StatusBadge>
                   </div>
 
-                  <div style={route}>
-                    {ride.fromCityName} → {ride.toCityName}
+                  <div style={routeRow}>
+                    <div style={routeEnd}>
+                      <div style={routeLabel}>FROM</div>
+                      <div style={cityName}>{ride.fromCityName}</div>
+                    </div>
+                    <div style={routeLine}>
+                      <span style={routeDot} />
+                      <span style={routeConnector} />
+                      <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
+                    </div>
+                    <div style={routeEnd}>
+                      <div style={routeLabel}>TO</div>
+                      <div style={cityName}>{ride.toCityName}</div>
+                    </div>
                   </div>
 
-                  <div>{new Date(ride.departureTime).toLocaleString()}</div>
-                  <div>Seats available: {ride.availableSeats}</div>
-                  <div>Price: {ride.pricePerSeat}</div>
-
-                  <div style={{ marginTop: "6px" }}>
-                    <strong>Car:</strong> {ride.carYear} {ride.carMake} {ride.carModel}
-                  </div>
-
-                  <div>Color: {ride.carColor}</div>
-                  <div>Plate: {ride.licensePlate}</div>
-                  <div>Driver rating: {ride.driverRating ?? "N/A"}</div>
-
-                  {/* PASSENGERS */}
-
-                  {ride.passengers && ride.passengers.length > 0 && (
-                    <div style={{ marginTop: "12px" }}>
-                      <strong>Passengers:</strong>
-
-                      <div style={passengerList}>
-                        {ride.passengers.map(p => (
-                          <div key={p.id} style={passengerItem}>
-                            <img
-                              src={
-                                p.profilePictureUrl
-                                  ? `https://localhost:7261${p.profilePictureUrl}`
-                                  : "/default-avatar.png"
-                              }
-                              style={avatarSmall}
-                              onClick={() => navigate(`/users/${p.id}/reviews`)}
-                            />
-
-                            <span
-                              style={{ cursor: "pointer" }}
-                              onClick={() => navigate(`/users/${p.id}/reviews`)}
-                            >
-                              {p.name} {p.lastName}
-                            </span>
-                          </div>
-                        ))}
+                  <div className="rf-ride-facts" style={facts}>
+                    <div style={fact}>
+                      <div style={factLabel}>Departure</div>
+                      <div style={factValue}>
+                        {departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </div>
                     </div>
-                  )}
+                    <div style={fact}>
+                      <div style={factLabel}>Price per seat</div>
+                      <div style={factValue}>{ride.pricePerSeat}</div>
+                    </div>
+                    <div style={fact}>
+                      <div style={factLabel}>Seats available</div>
+                      <div style={factValue}>{ride.availableSeats}</div>
+                    </div>
+                  </div>
 
-                  {ride.externalPassengers && ride.externalPassengers.length > 0 && (
-                    <div style={{ marginTop: "12px" }}>
-                      <strong>Additional passengers:</strong>
+                  <div style={divider} />
 
-                      <div style={externalPassengers}>
-                        {ride.externalPassengers.map(p => (
-                          <div key={p.id}>
-                            {p.name} {p.lastName}
-                          </div>
-                        ))}
+                  <div className="rf-ride-facts" style={{ ...facts, alignItems: "center" }}>
+                    <div style={{ ...person, flex: 1 }} onClick={() => navigate(`/users/${ride.driverId}/reviews`)}>
+                      <Avatar size={40} name={`${ride.driverName} ${ride.driverLastName}`} src={photo(ride.driverProfilePictureUrl)} />
+                      <div>
+                        <div style={strong}>{ride.driverName} {ride.driverLastName}</div>
+                        <div style={subLine}>
+                          Your driver ·{" "}
+                          {ride.driverRating > 0
+                            ? <><Star size={11} strokeWidth={1.5} fill="currentColor" /> {ride.driverRating.toFixed(1)}</>
+                            : "No ratings yet"}
+                        </div>
                       </div>
                     </div>
+                    <div style={carInfo}>
+                      <div style={strong}>
+                        {[`${ride.carMake ?? ""} ${ride.carModel ?? ""}`.trim(), ride.carYear].filter(Boolean).join(" · ")}
+                      </div>
+                      <div style={subLine}>
+                        {[ride.carColor && `Color: ${ride.carColor}`, ride.licensePlate && `Plate: ${ride.licensePlate}`].filter(Boolean).join(" · ")}
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card>
+                  <h2 style={cardTitle}>Who’s coming along</h2>
+
+                  {(ride.passengers?.length > 0 || ride.externalPassengers?.length > 0) ? (
+                    <div className="rf-ride-facts" style={{ ...facts, alignItems: "flex-start" }}>
+                      {ride.passengers?.length > 0 && (
+                        <div style={{ ...fact, gap: "12px" }}>
+                          {ride.passengers.map(p => (
+                            <div key={p.id} style={person} onClick={() => navigate(`/users/${p.id}/reviews`)}>
+                              <Avatar size={40} name={`${p.name} ${p.lastName}`} src={photo(p.profilePictureUrl)} />
+                              <div>
+                                <div style={strong}>{p.name} {p.lastName}</div>
+                                <div style={subLine}>{me && p.id === me.id ? "You" : "Passenger"}</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {ride.externalPassengers?.length > 0 && (
+                        <div style={fact}>
+                          <div style={factLabel}>Passengers without accounts</div>
+                          <div style={factValue}>
+                            {ride.externalPassengers.map(p => `${p.name} ${p.lastName}`).join(" · ")}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p style={mutedText}>No other passengers yet.</p>
                   )}
 
-                  <button
-                    style={leaveButton}
-                    onClick={() => handleLeaveRide(ride.id)}
-                  >
-                    Leave Ride
-                  </button>
+                  <div style={divider} />
 
-                </div>
-
-                {/* RIGHT SIDE — CHAT */}
-
-                <div style={chatPanel}>
-
-                  <div style={chatBox}>
-                    {(messages[ride.id] || []).map(m => (
-                      <div key={m.id} style={{ marginBottom: "6px" }}>
-                        <strong>{m.senderName}</strong>: {m.text}
-                      </div>
-                    ))}
+                  <div style={leaveRow}>
+                    <span style={mutedSmall}>Plans changed? Let your driver know in the chat.</span>
+                    <Button variant="danger" onClick={() => setLeaveTarget(ride)}>
+                      Leave ride
+                    </Button>
                   </div>
 
-                  <div style={chatInputRow}>
+                  {leaveErrors[ride.id] && <div role="alert" style={errorBox}>{leaveErrors[ride.id]}</div>}
+                </Card>
 
-                    <input
-                      type="text"
-                      value={texts[ride.id] || ""}
-                      onChange={(e) =>
-                        setTexts(prev => ({
-                          ...prev,
-                          [ride.id]: e.target.value
-                        }))
-                      }
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          sendMessage(ride.id);
-                        }
-                      }}
-                      style={chatInput}
-                    />
-
-                    <button
-                      style={sendButton}
-                      onClick={() => sendMessage(ride.id)}
-                    >
-                      Send
-                    </button>
-
-                  </div>
-
+                <div style={note}>
+                  <MapPin size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
+                  <span>Before you leave: confirm the meeting point and keep your driver updated if you’re running late.</span>
                 </div>
 
               </div>
 
-            </div>
-          ))}
+              {/* RIGHT — MAP & CHAT */}
 
-        </div>
+              <div style={sideColumn}>
+
+                <RouteMap from={ride.fromCityName} to={ride.toCityName} />
+
+                <GroupChat
+                  members={members}
+                  messages={messages[ride.id] || []}
+                  myId={me?.id}
+                  text={texts[ride.id]}
+                  onTextChange={(value) => setTexts(prev => ({ ...prev, [ride.id]: value }))}
+                  onSend={() => sendMessage(ride.id)}
+                />
+
+              </div>
+
+            </div>
+          );
+        })}
+
       </div>
-    </>
+
+      <ConfirmDialog
+        open={leaveTarget != null}
+        title="Leave this ride?"
+        description="Your seat will be given up, and you won't be able to request this ride again."
+        cancelLabel="Stay"
+        confirmLabel={leaving ? "Leaving…" : "Leave ride"}
+        confirmVariant="dark"
+        busy={leaving}
+        onCancel={() => setLeaveTarget(null)}
+        onConfirm={() => handleLeaveRide(leaveTarget.id)}
+      />
+    </div>
   );
 }
 
-/* STYLES */
+export default UpcomingRides;
+
+
+/* PAGE */
+
+const background = {
+  minHeight: "100%",
+  background: "var(--rf-page)"
+};
 
 const page = {
-  background: "#F3F4F6",
-  minHeight: "100vh",
-  padding: "40px 20px",
+  boxSizing: "border-box",
+  maxWidth: "1440px",
+  margin: "0 auto",
+  padding: "40px 56px 72px",
   display: "flex",
-  justifyContent: "center"
+  flexDirection: "column",
+  gap: "32px",
+  fontFamily: "var(--rf-font)",
+  color: "var(--rf-text)"
 };
 
-const container = {
-  width: "100%",
-  maxWidth: "1100px"
-};
-
-const title = {
-  color: "#1E3A8A",
-  marginBottom: "25px"
-};
-
-const card = {
-  background: "white",
-  border: "1px solid #E5E7EB",
-  borderRadius: "10px",
-  padding: "20px",
-  marginBottom: "20px",
-  boxShadow: "0 2px 6px rgba(0,0,0,0.05)"
-};
-
-const twoColumnLayout = {
+const intro = {
   display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-end",
+  flexWrap: "wrap",
+  gap: "16px"
+};
+
+const eyebrow = {
+  fontSize: "11px",
+  fontWeight: 700,
+  letterSpacing: "1.8px",
+  color: "var(--rf-text-accent)"
+};
+
+const pageTitle = {
+  margin: "10px 0 0",
+  fontFamily: "'Inter', var(--rf-font)",
+  fontSize: "40px",
+  fontWeight: 600,
+  lineHeight: 1.1,
+  color: "var(--rf-text)"
+};
+
+const pageSubtitle = {
+  margin: "10px 0 0",
+  fontSize: "16px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+const layout = {
+  display: "flex",
+  alignItems: "flex-start",
+  gap: "28px"
+};
+
+const mainColumn = {
+  flex: 1,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "24px"
+};
+
+const sideColumn = {
+  width: "480px",
+  flexShrink: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "24px"
+};
+
+
+/* CARDS */
+
+const cardTop = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "12px"
+};
+
+const cardTitle = {
+  margin: 0,
+  fontSize: "20px",
+  fontWeight: 700,
+  lineHeight: 1.45,
+  color: "var(--rf-text)"
+};
+
+const divider = {
+  height: "1px",
+  background: "var(--rf-border)"
+};
+
+const routeRow = {
+  display: "flex",
+  alignItems: "center",
   gap: "20px"
 };
 
-const leftPanel = {
-  width: "45%"
+const routeEnd = {
+  flex: 1,
+  minWidth: 0
 };
 
-const chatPanel = {
-  width: "55%",
-  display: "flex",
-  flexDirection: "column"
+const routeLabel = {
+  fontSize: "11px",
+  color: "var(--rf-text-secondary)"
 };
 
-const driverRow = {
-  display: "flex",
-  alignItems: "center",
-  gap: "10px"
+const cityName = {
+  fontSize: "27px",
+  fontWeight: 700,
+  lineHeight: 1.45
 };
 
-const avatar = {
-  width: 40,
-  height: 40,
-  borderRadius: "50%",
-  objectFit: "cover",
-  cursor: "pointer"
-};
-
-const avatarSmall = {
-  width: 30,
-  height: 30,
-  borderRadius: "50%",
-  objectFit: "cover",
-  cursor: "pointer"
-};
-
-const driverName = {
-  cursor: "pointer",
-  color: "#1E3A8A"
-};
-
-const route = {
-  fontWeight: "600",
-  marginTop: "8px",
-  fontSize: "16px"
-};
-
-const passengerList = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "10px",
-  marginTop: "6px"
-};
-
-const passengerItem = {
+const routeLine = {
   display: "flex",
   alignItems: "center",
-  gap: "6px"
+  gap: "6px",
+  width: "112px",
+  flexShrink: 0
 };
 
-const externalPassengers = {
-  marginTop: "6px",
+const routeDot = {
+  width: "7px",
+  height: "7px",
+  flexShrink: 0,
+  borderRadius: "50%",
+  border: "1.5px solid var(--rf-coral)"
+};
+
+const routeConnector = {
+  flex: 1,
+  height: "2px",
+  background: "var(--rf-coral)"
+};
+
+const facts = {
+  display: "flex",
+  alignItems: "flex-end",
+  gap: "24px"
+};
+
+const fact = {
+  flex: 1,
+  minWidth: 0,
   display: "flex",
   flexDirection: "column",
   gap: "4px"
 };
 
-const chatBox = {
-  border: "1px solid #ddd",
-  padding: "10px",
-  height: "50%",
-  overflowY: "auto",
-  borderRadius: "6px",
-  background: "#fafafa"
+const factLabel = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
 };
 
-const chatInputRow = {
+const factValue = {
+  fontSize: "15px",
+  fontWeight: 700
+};
+
+const person = {
   display: "flex",
-  gap: "6px",
-  marginTop: "6px"
-};
-
-const chatInput = {
-  flex: 1,
-  padding: "6px",
-  borderRadius: "6px",
-  border: "1px solid #ccc"
-};
-
-const sendButton = {
-  padding: "6px 12px",
-  background: "#1E3A8A",
-  color: "white",
-  border: "none",
-  borderRadius: "6px",
+  alignItems: "center",
+  gap: "12px",
   cursor: "pointer"
 };
 
-const leaveButton = {
-  marginTop: "14px",
-  padding: "6px 12px",
-  background: "#dc2626",
-  color: "white",
-  border: "none",
-  borderRadius: "6px",
-  cursor: "pointer"
+const strong = {
+  fontSize: "14px",
+  fontWeight: 700
 };
 
-export default UpcomingRides;
+const subLine = {
+  display: "flex",
+  alignItems: "center",
+  gap: "3px",
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+const carInfo = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-end",
+  gap: "2px",
+  textAlign: "right"
+};
+
+const leaveRow = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "12px"
+};
+
+const note = {
+  display: "flex",
+  gap: "12px",
+  padding: "16px",
+  borderRadius: "10px",
+  background: "var(--rf-muted)",
+  fontSize: "12px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+const errorBox = {
+  padding: "12px 14px",
+  borderRadius: "10px",
+  background: "var(--rf-danger-soft)",
+  color: "var(--rf-text-danger)",
+  fontSize: "13px",
+  fontWeight: 700
+};
+
+const mutedText = {
+  margin: 0,
+  fontSize: "14px",
+  color: "var(--rf-text-secondary)"
+};
+
+const mutedSmall = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+
+/* EMPTY STATE */
+
+const emptyState = {
+  alignItems: "center",
+  textAlign: "center",
+  gap: "12px",
+  padding: "40px 32px"
+};
+
+const emptyIcon = {
+  width: "56px",
+  height: "56px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "12px",
+  background: "var(--rf-accent-soft)"
+};
+
+const emptyText = {
+  margin: 0,
+  maxWidth: "360px",
+  fontSize: "14px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};

@@ -2,6 +2,20 @@ import { useEffect, useState } from "react";
 import api from "../api/axios";
 import Navbar from "../components/Navbar";
 import { useNavigate } from "react-router-dom";
+import { ArrowRight, Bookmark, HeartHandshake, Star } from "lucide-react";
+import Avatar from "../components/ui/Avatar";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import StarRating from "../components/ui/StarRating";
+import StatusBadge from "../components/ui/StatusBadge";
+
+const API_HOST = "https://localhost:7261";
+const photo = (url) => (url ? `${API_HOST}${url}` : null);
+
+const SCORE_LABELS = { 1: "Poor", 2: "Fair", 3: "Good", 4: "Great ride", 5: "Excellent" };
+
+// ratings and comments are stored per ride AND person, so the same person on two rides gets separate forms
+const keyFor = (rideId, userId) => `${rideId}:${userId}`;
 
 function RatePastRides() {
   const [rides, setRides] = useState([]);
@@ -9,6 +23,10 @@ function RatePastRides() {
   const [ratings, setRatings] = useState({});
   const [comments, setComments] = useState({});
   const [loading, setLoading] = useState(true);
+
+  const [submitting, setSubmitting] = useState({});
+  const [errors, setErrors] = useState({});
+  const [success, setSuccess] = useState("");
 
   const navigate = useNavigate();
 
@@ -47,18 +65,24 @@ function RatePastRides() {
     }
   };
 
-  const submitRating = async (rideId, ratedUserId) => {
+  const submitRating = async (rideId, person) => {
+
+    const key = keyFor(rideId, person.id);
+
+    setSuccess("");
+    setErrors(prev => ({ ...prev, [key]: "" }));
+    setSubmitting(prev => ({ ...prev, [key]: true }));
 
     try {
 
       await api.post("/ratings", {
         rideId: rideId,
-        toUserId: ratedUserId,
-        score: ratings[ratedUserId],
-        comment: comments[ratedUserId] || ""
+        toUserId: person.id,
+        score: ratings[key],
+        comment: comments[key] || ""
       });
 
-      alert("Rating submitted");
+      setSuccess(`Thanks! Your rating for ${person.name} was saved.`);
 
       setParticipants(prev => {
 
@@ -71,7 +95,7 @@ function RatePastRides() {
             ...prev,
             [rideId]: {
               ...ride,
-              passengers: ride.passengers.filter(p => p.id !== ratedUserId)
+              passengers: ride.passengers.filter(p => p.id !== person.id)
             }
           };
 
@@ -92,372 +116,511 @@ function RatePastRides() {
     } catch (err) {
 
       console.error("RATING ERROR:", err);
-      alert(err.response?.data?.message || "Failed to rate user");
+      setErrors(prev => ({ ...prev, [key]: err.response?.data?.message || "Failed to rate user" }));
+
+    } finally {
+
+      setSubmitting(prev => ({ ...prev, [key]: false }));
 
     }
   };
 
-  if (loading)
-    return (
-      <>
-        <Navbar />
-        <div style={page}>
-          <p>Loading rides...</p>
-        </div>
-      </>
-    );
-
-  const ridesToRate = rides.filter(ride => {
-
+  // people you still have to rate on a ride
+  const peopleToRate = (ride) => {
     const rp = participants[ride.rideId];
+    if (!rp) return [];
+    return rp.isDriver ? (rp.passengers || []) : (rp.driver ? [rp.driver] : []);
+  };
 
-    if (!rp) return false;
-
-    if (rp.isDriver) {
-      return rp.passengers && rp.passengers.length > 0;
-    }
-
-    return rp.driver != null;
-
-  });
+  const ridesToRate = rides.filter(ride => peopleToRate(ride).length > 0);
+  const toReview = ridesToRate.reduce((sum, ride) => sum + peopleToRate(ride).length, 0);
 
   return (
-    <>
+    <div style={background}>
       <Navbar />
 
-      <div style={page}>
-        <div style={container}>
+      <div className="rf-page" style={page}>
 
-          <h2 style={title}>Rate Your Past Rides</h2>
+        {/* PAGE INTRODUCTION */}
 
-          {ridesToRate.length === 0 ? (
-            <p>No users left to rate.</p>
-          ) : (
-            ridesToRate.map((ride) => {
+        <div style={intro}>
+          <div>
+            <div style={eyebrow}>A LITTLE FEEDBACK GOES A LONG WAY</div>
+            <h1 style={pageTitle}>How was the journey?</h1>
+            <p style={pageSubtitle}>Rate your past rides and help good travelers stand out.</p>
+          </div>
+          {!loading && toReview > 0 && (
+            <StatusBadge tone="accent">{toReview} to review</StatusBadge>
+          )}
+        </div>
 
-              const rideParticipants = participants[ride.rideId];
+        {success && <div role="status" style={successBox}>{success}</div>}
+
+        <div className="rf-search-layout" style={layout}>
+
+          {/* RIDES TO RATE */}
+
+          <div style={mainColumn}>
+
+            {loading && <p style={mutedText}>Loading rides…</p>}
+
+            {!loading && ridesToRate.length === 0 && (
+              <Card style={emptyState}>
+                <div style={emptyIcon}><HeartHandshake size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
+                <h2 style={cardTitle}>You’re all caught up</h2>
+                <p style={emptyText}>There’s no one left to rate.</p>
+                <Button variant="secondary" icon={Bookmark} onClick={() => navigate("/past-rides")}>
+                  View past rides
+                </Button>
+              </Card>
+            )}
+
+            {!loading && ridesToRate.map((ride) => {
+
+              const isDriver = participants[ride.rideId].isDriver;
+              const departure = new Date(ride.departureTime);
 
               return (
-                <div key={ride.rideId} style={rideCard}>
+                <Card key={ride.rideId} style={rideCard}>
 
-                  {/* DRIVER INFO */}
+                  <div style={cardTop}>
+                    <span style={mutedSmall}>
+                      {departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                    <StatusBadge tone="neutral">{isDriver ? "You were the driver" : "You were a passenger"}</StatusBadge>
+                  </div>
 
-                  <div style={driverHeader}>
-
-                    <img
-                      src={
-                        ride.driverProfilePictureUrl
-                          ? `https://localhost:7261${ride.driverProfilePictureUrl}`
-                          : "/default-avatar.png"
-                      }
-                      style={avatar}
-                      onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                    />
-
-                    <div>
-
-                      <strong
-                        style={driverName}
-                        onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                      >
-                        {ride.driverName} {rideParticipants.driverLastName}
-                      </strong>
-
-                      <div style={route}>
-                        {ride.fromCityName} → {ride.toCityName}
-                      </div>
-
-                      <div style={date}>
-                        {new Date(ride.departureTime).toLocaleString()}
-                      </div>
-
+                  <div style={routeRow}>
+                    <div style={routeEnd}>
+                      <div style={routeLabel}>FROM</div>
+                      <div style={cityName}>{ride.fromCityName}</div>
                     </div>
-
+                    <div style={routeLine}>
+                      <span style={routeDot} />
+                      <span style={routeConnector} />
+                      <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
+                    </div>
+                    <div style={routeEnd}>
+                      <div style={routeLabel}>TO</div>
+                      <div style={cityName}>{ride.toCityName}</div>
+                    </div>
                   </div>
 
-                  <div style={roleLabel}>
-                    {ride.isDriver ? "You were the driver" : "You were a passenger"}
-                  </div>
+                  {peopleToRate(ride).map(person => {
 
-                  {rideParticipants && (
+                    const key = keyFor(ride.rideId, person.id);
+                    const score = ratings[key] || 0;
 
-                    <div style={{ marginTop: "18px" }}>
+                    return (
+                      <div key={person.id} style={personBlock}>
 
-                      {/* DRIVER VIEW */}
+                        <div style={divider} />
 
-                      {rideParticipants.isDriver && (
-                        <>
-                          <strong>Rate Passengers</strong>
-
-                          {rideParticipants.passengers.map(p => (
-                            <div key={p.id} style={rateCard}>
-
-                              <div style={userRow}>
-
-                                <img
-                                  src={
-                                    p.profilePictureUrl
-                                      ? `https://localhost:7261${p.profilePictureUrl}`
-                                      : "/default-avatar.png"
-                                  }
-                                  style={avatarSmall}
-                                  onClick={() => navigate(`/users/${p.id}/reviews`)}
-                                />
-
-                                <strong
-                                  style={driverName}
-                                  onClick={() => navigate(`/users/${p.id}/reviews`)}
-                                >
-                                  {p.name} {p.lastName}
-                                </strong>
-
-                              </div>
-
-                              <div style={ratingRow}>
-
-                                <select
-                                  style={select}
-                                  onChange={(e) =>
-                                    setRatings({
-                                      ...ratings,
-                                      [p.id]: Number(e.target.value)
-                                    })
-                                  }
-                                >
-                                  <option value="">Rate</option>
-                                  <option value="1">1 ⭐</option>
-                                  <option value="2">2 ⭐</option>
-                                  <option value="3">3 ⭐</option>
-                                  <option value="4">4 ⭐</option>
-                                  <option value="5">5 ⭐</option>
-                                </select>
-
-                                <button
-                                  style={submitButton}
-                                  onClick={() => submitRating(ride.rideId, p.id)}
-                                >
-                                  Submit
-                                </button>
-
-                              </div>
-
-                              <textarea
-                                placeholder="Leave a comment"
-                                style={textarea}
-                                onChange={(e) =>
-                                  setComments({
-                                    ...comments,
-                                    [p.id]: e.target.value
-                                  })
-                                }
-                              />
-
+                        <div style={personRow}>
+                          <div style={personInfo} onClick={() => navigate(`/users/${person.id}/reviews`)}>
+                            <Avatar size={40} name={`${person.name} ${person.lastName}`} src={photo(person.profilePictureUrl)} />
+                            <div>
+                              <div style={strong}>{person.name} {person.lastName}</div>
+                              <div style={subLine}>{isDriver ? "Rate your passenger" : "Rate your driver"}</div>
                             </div>
-                          ))}
-                        </>
-                      )}
-
-                      {/* PASSENGER VIEW */}
-
-                      {!rideParticipants.isDriver && rideParticipants.driver && (
-                        <>
-                          <strong>Rate Driver</strong>
-
-                          <div style={rateCard}>
-
-                            <div style={userRow}>
-
-                              <img
-                                src={
-                                  rideParticipants.driver.profilePictureUrl
-                                    ? `https://localhost:7261${rideParticipants.driver.profilePictureUrl}`
-                                    : "/default-avatar.png"
-                                }
-                                style={avatarSmall}
-                                onClick={() => navigate(`/users/${rideParticipants.driver.id}/reviews`)}
-                              />
-
-                              <strong
-                                style={driverName}
-                                onClick={() => navigate(`/users/${rideParticipants.driver.id}/reviews`)}
-                              >
-                                {rideParticipants.driver.name} {rideParticipants.driver.lastName}
-                              </strong>
-
-                            </div>
-
-                            <div style={ratingRow}>
-
-                              <select
-                                style={select}
-                                onChange={(e) =>
-                                  setRatings({
-                                    ...ratings,
-                                    [rideParticipants.driver.id]: Number(e.target.value)
-                                  })
-                                }
-                              >
-                                <option value="">Rate</option>
-                                <option value="1">1 ⭐</option>
-                                <option value="2">2 ⭐</option>
-                                <option value="3">3 ⭐</option>
-                                <option value="4">4 ⭐</option>
-                                <option value="5">5 ⭐</option>
-                              </select>
-
-                              <button
-                                style={submitButton}
-                                onClick={() =>
-                                  submitRating(ride.rideId, rideParticipants.driver.id)
-                                }
-                              >
-                                Submit
-                              </button>
-
-                            </div>
-
-                            <textarea
-                              placeholder="Leave a comment"
-                              style={textarea}
-                              onChange={(e) =>
-                                setComments({
-                                  ...comments,
-                                  [rideParticipants.driver.id]: e.target.value
-                                })
-                              }
-                            />
-
                           </div>
-                        </>
-                      )}
 
-                    </div>
-                  )}
+                          <div style={starsBlock}>
+                            <StarRating
+                              value={score}
+                              label={`Rating for ${person.name}`}
+                              onChange={(v) => setRatings(prev => ({ ...prev, [key]: v }))}
+                            />
+                            <span style={mutedSmall}>
+                              {score ? `${score} of 5 · ${SCORE_LABELS[score]}` : "Choose a rating · 1 to 5 stars"}
+                            </span>
+                          </div>
+                        </div>
 
-                </div>
+                        <label style={reviewField}>
+                          <span style={fieldLabel}>Your review · optional</span>
+                          <textarea
+                            className="rf-textarea"
+                            placeholder="What made the journey memorable?"
+                            value={comments[key] || ""}
+                            onChange={(e) => setComments(prev => ({ ...prev, [key]: e.target.value }))}
+                            rows={3}
+                            style={textarea}
+                          />
+                        </label>
+
+                        {errors[key] && <div role="alert" style={errorBox}>{errors[key]}</div>}
+
+                        <div style={submitRow}>
+                          <span style={mutedSmall}>Honest feedback helps the whole community.</span>
+                          <Button
+                            icon={ArrowRight}
+                            disabled={!score || submitting[key]}
+                            onClick={() => submitRating(ride.rideId, person)}
+                          >
+                            {submitting[key] ? "Saving…" : "Submit rating"}
+                          </Button>
+                        </div>
+
+                      </div>
+                    );
+                  })}
+
+                </Card>
               );
-            })
-          )}
+            })}
+
+          </div>
+
+          {/* SIDE COLUMN */}
+
+          <div style={sideColumn}>
+
+            <div style={tipsCard}>
+              <h2 style={cardTitle}>For better rides ahead</h2>
+              <div style={tipIcon}><Star size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
+              <p style={tipsText}>Your experience matters. A thoughtful review makes the next shared journey a little easier.</p>
+              <div style={divider} />
+              <div style={question}>Was the driver on time?</div>
+              <div style={question}>Did you feel comfortable?</div>
+              <div style={question}>Was the car as described?</div>
+            </div>
+
+            <div style={note}>
+              <HeartHandshake size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
+              <span>Keep it kind, honest, and about the ride. Please don’t share anyone’s private information.</span>
+            </div>
+
+          </div>
 
         </div>
+
       </div>
-    </>
+    </div>
   );
 }
 
-/* STYLES */
+export default RatePastRides;
+
+
+/* PAGE */
+
+const background = {
+  minHeight: "100%",
+  background: "var(--rf-page)"
+};
 
 const page = {
-  background: "#F3F4F6",
-  minHeight: "100vh",
-  padding: "40px 20px",
+  boxSizing: "border-box",
+  maxWidth: "1440px",
+  margin: "0 auto",
+  padding: "40px 56px 72px",
   display: "flex",
-  justifyContent: "center"
+  flexDirection: "column",
+  gap: "32px",
+  fontFamily: "var(--rf-font)",
+  color: "var(--rf-text)"
 };
 
-const container = {
-  width: "100%",
-  maxWidth: "900px"
+const intro = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-end",
+  flexWrap: "wrap",
+  gap: "16px"
 };
 
-const title = {
-  color: "#1E3A8A",
-  marginBottom: "25px"
+const eyebrow = {
+  fontSize: "11px",
+  fontWeight: 700,
+  letterSpacing: "1.8px",
+  color: "var(--rf-text-accent)"
 };
+
+const pageTitle = {
+  margin: "10px 0 0",
+  fontFamily: "'Inter', var(--rf-font)",
+  fontSize: "40px",
+  fontWeight: 600,
+  lineHeight: 1.1,
+  color: "var(--rf-text)"
+};
+
+const pageSubtitle = {
+  margin: "10px 0 0",
+  fontSize: "16px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+const successBox = {
+  padding: "12px 14px",
+  borderRadius: "10px",
+  background: "var(--rf-success-soft)",
+  color: "var(--rf-text-success)",
+  fontSize: "13px",
+  fontWeight: 700
+};
+
+const layout = {
+  display: "flex",
+  alignItems: "flex-start",
+  gap: "28px"
+};
+
+const mainColumn = {
+  flex: 1,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "20px"
+};
+
+const sideColumn = {
+  width: "400px",
+  flexShrink: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "20px"
+};
+
+
+/* RIDE CARD */
 
 const rideCard = {
-  background: "white",
-  border: "1px solid #E5E7EB",
-  borderRadius: "10px",
-  padding: "22px",
-  marginBottom: "20px",
-  boxShadow: "0 2px 6px rgba(0,0,0,0.05)"
+  gap: "22px"
 };
 
-const driverHeader = {
+const cardTop = {
   display: "flex",
+  justifyContent: "space-between",
   alignItems: "center",
   gap: "12px"
 };
 
-const avatar = {
-  width: 45,
-  height: 45,
-  borderRadius: "50%",
-  objectFit: "cover",
-  cursor: "pointer"
+const cardTitle = {
+  margin: 0,
+  fontSize: "20px",
+  fontWeight: 700,
+  lineHeight: 1.45,
+  color: "var(--rf-text)"
 };
 
-const avatarSmall = {
-  width: 36,
-  height: 36,
-  borderRadius: "50%",
-  objectFit: "cover",
-  cursor: "pointer"
-};
-
-const driverName = {
-  cursor: "pointer",
-  color: "#1E3A8A"
-};
-
-const route = {
-  fontSize: "14px"
-};
-
-const date = {
-  fontSize: "13px",
-  color: "#666"
-};
-
-const roleLabel = {
-  marginTop: "10px",
-  fontSize: "14px",
-  color: "#777"
-};
-
-const rateCard = {
-  border: "1px solid #E5E7EB",
-  padding: "12px",
-  marginTop: "10px",
-  borderRadius: "8px"
-};
-
-const userRow = {
+const routeRow = {
   display: "flex",
   alignItems: "center",
-  gap: "10px"
+  gap: "20px"
 };
 
-const ratingRow = {
-  marginTop: "8px",
+const routeEnd = {
+  flex: 1,
+  minWidth: 0
+};
+
+const routeLabel = {
+  fontSize: "11px",
+  color: "var(--rf-text-secondary)"
+};
+
+const cityName = {
+  fontSize: "27px",
+  fontWeight: 700,
+  lineHeight: 1.45
+};
+
+const routeLine = {
   display: "flex",
-  gap: "10px",
-  alignItems: "center"
+  alignItems: "center",
+  gap: "6px",
+  width: "112px",
+  flexShrink: 0
 };
 
-const select = {
-  padding: "6px",
-  borderRadius: "6px",
-  border: "1px solid #ccc"
+const routeDot = {
+  width: "7px",
+  height: "7px",
+  flexShrink: 0,
+  borderRadius: "50%",
+  border: "1.5px solid var(--rf-coral)"
 };
 
-const submitButton = {
-  padding: "6px 12px",
-  background: "#1E3A8A",
-  color: "white",
-  border: "none",
-  borderRadius: "6px",
+const routeConnector = {
+  flex: 1,
+  height: "2px",
+  background: "var(--rf-coral)"
+};
+
+const divider = {
+  height: "1px",
+  background: "var(--rf-border)"
+};
+
+
+/* PERSON TO RATE */
+
+const personBlock = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "18px"
+};
+
+const personRow = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "16px"
+};
+
+const personInfo = {
+  display: "flex",
+  alignItems: "center",
+  gap: "12px",
   cursor: "pointer"
+};
+
+const strong = {
+  fontSize: "14px",
+  fontWeight: 700
+};
+
+const subLine = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+const starsBlock = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-end",
+  gap: "6px"
+};
+
+const reviewField = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "8px"
+};
+
+const fieldLabel = {
+  fontSize: "13px",
+  fontWeight: 700,
+  color: "var(--rf-text)"
 };
 
 const textarea = {
-  marginTop: "8px",
+  boxSizing: "border-box",
   width: "100%",
-  height: "60px",
-  borderRadius: "6px",
-  border: "1px solid #ccc",
-  padding: "6px"
+  minHeight: "84px",
+  padding: "12px 14px",
+  resize: "vertical",
+  background: "var(--rf-field)",
+  border: "1px solid var(--rf-border)",
+  borderRadius: "10px",
+  outline: "none",
+  fontFamily: "inherit",
+  fontSize: "14px",
+  lineHeight: 1.45,
+  color: "var(--rf-text)"
 };
 
-export default RatePastRides;
+const errorBox = {
+  padding: "12px 14px",
+  borderRadius: "10px",
+  background: "var(--rf-danger-soft)",
+  color: "var(--rf-text-danger)",
+  fontSize: "13px",
+  fontWeight: 700
+};
+
+const submitRow = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "12px"
+};
+
+const mutedText = {
+  margin: 0,
+  fontSize: "14px",
+  color: "var(--rf-text-secondary)"
+};
+
+const mutedSmall = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+
+/* EMPTY STATE */
+
+const emptyState = {
+  alignItems: "center",
+  textAlign: "center",
+  gap: "12px",
+  padding: "40px 32px"
+};
+
+const emptyIcon = {
+  width: "56px",
+  height: "56px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "12px",
+  background: "var(--rf-accent-soft)"
+};
+
+const emptyText = {
+  margin: 0,
+  maxWidth: "360px",
+  fontSize: "14px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+
+/* SIDE COLUMN */
+
+const tipsCard = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "18px",
+  padding: "28px",
+  borderRadius: "18px",
+  background: "var(--rf-accent-soft)"
+};
+
+const tipIcon = {
+  width: "56px",
+  height: "56px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "12px",
+  background: "var(--rf-field)"
+};
+
+const tipsText = {
+  margin: 0,
+  fontSize: "15px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+const question = {
+  fontSize: "14px",
+  color: "var(--rf-text)"
+};
+
+const note = {
+  display: "flex",
+  gap: "12px",
+  padding: "16px",
+  borderRadius: "10px",
+  background: "var(--rf-muted)",
+  fontSize: "12px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};

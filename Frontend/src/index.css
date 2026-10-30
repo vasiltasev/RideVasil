@@ -120,3 +120,146 @@ body {
 .nav-button:hover {
   background: #dbe4ff;
 }
+
+/* RIDE FIXER (Figma design) — design tokens */
+
+:root {
+  --rf-page: #F5F5DC;
+  --rf-surface: #FFFEF8;
+  --rf-field: #FFFFFF;
+  --rf-muted: #EFEDD9;
+  --rf-accent-soft: #FBE7D3;
+  --rf-danger-soft: #FBEAE2;
+  --rf-success-soft: #E8EEDD;
+  --rf-coral: #E35336;
+  --rf-coral-dark: #CC4429;
+  --rf-brown: #32251F;
+  --rf-border: #E3DFCA;
+  --rf-text: #32251F;
+  --rf-text-secondary: #796A5D;
+  --rf-text-accent: #A0522D;
+  --rf-text-danger: #A63326;
+  --rf-text-success: #45694D;
+  --rf-on-inverse: #F5F5DC;
+  --rf-font: 'Lato', system-ui, sans-serif;
+}
+
+/* RIDE FIXER — states that inline styles can't express */
+
+.rf-btn-primary:hover { background: var(--rf-coral-dark) !important; }
+.rf-btn-secondary:hover { background: var(--rf-surface) !important; border-color: var(--rf-text-secondary) !important; }
+.rf-btn-dark:hover { background: #4A3830 !important; }
+.rf-btn-danger:hover { background: #F7DCD0 !important; }
+.rf-btn:disabled { opacity: 0.6; cursor: default; }
+
+.rf-nav-pill:hover { background: var(--rf-muted); }
+.rf-nav-pill.rf-active:hover { background: var(--rf-brown); }
+
+.rf-menu-item:hover { background: var(--rf-muted); }
+
+.rf-tab:hover { color: var(--rf-text); }
+
+.rf-suggestion:hover { background: var(--rf-muted); }
+.rf-swap-button:hover { background: var(--rf-accent-soft) !important; border-color: transparent !important; }
+.rf-page-button:hover:not(:disabled) { color: var(--rf-text) !important; border-color: transparent !important; }
+.rf-page-button:disabled { opacity: 0.45; cursor: default !important; }
+.rf-input-box:has(:disabled) { background: var(--rf-muted) !important; opacity: 0.7; }
+.rf-input-box :disabled { cursor: not-allowed; }
+
+.rf-input-box--error {
+  border-color: var(--rf-coral) !important;
+}
+
+.rf-textarea:focus {
+  border-color: var(--rf-coral) !important;
+  box-shadow: 0 0 0 3px rgba(227, 83, 54, 0.15);
+}
+
+.rf-textarea::placeholder {
+  color: var(--rf-text-secondary);
+}
+
+.rf-input-box:focus-within {
+  border-color: #E35336;
+  box-shadow: 0 0 0 3px rgba(227, 83, 54, 0.15);
+}
+
+.rf-input-box input::placeholder {
+  color: #796A5D;
+}
+
+.rf-icon-button:hover {
+  color: #32251F;
+  border-color: transparent;
+}
+
+.rf-link:hover {
+  text-decoration: underline;
+  color: #A0522D;
+}
+
+/* grey "Select gender" / empty date until a value is chosen */
+.rf-input-box select:invalid,
+.rf-input-box input[type="date"]:invalid {
+  color: #796A5D !important;
+}
+
+@media (max-width: 900px) {
+
+  .rf-field-row {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .rf-nav-row {
+    height: auto !important;
+    padding: 14px 20px !important;
+    row-gap: 12px !important;
+  }
+
+  .rf-nav-links {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .rf-page {
+    padding: 28px 20px 48px !important;
+  }
+
+  .rf-search-bar,
+  .rf-search-layout,
+  .rf-ride-facts {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .rf-search-layout > * {
+    width: auto !important;
+  }
+
+  .rf-swap-button {
+    align-self: center;
+    transform: rotate(90deg);
+  }
+
+  .rf-tabs,
+  .rf-footer {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+    overflow-x: auto;
+  }
+
+  .rf-auth-page {
+    padding: 0 !important;
+  }
+
+  .rf-auth-welcome {
+    display: none !important;
+  }
+
+  .rf-auth-form-area {
+    padding: 24px !important;
+  }
+
+}

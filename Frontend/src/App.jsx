@@ -6,18 +6,15 @@ import Home from "./pages/Home";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 
-import RideDetails from "./pages/RideDetails";
 import MyRideRequests from "./pages/MyRideRequests";
 import CreateRide from "./pages/CreateRide";
 import DriverRides from "./pages/DriverRides.jsx";
 
 import UserProfile from "./pages/UserProfile.jsx";
 import RatePastRides from "./pages/RatePastRides.jsx";
-import PastRideDetails from "./pages/PastRideDetails";
 
 import UserReviews from "./pages/UserReviews";
 import UpcomingRides from "./pages/UpcomingRides";
-import RideChat from "./pages/RideChat";
 
 import PastRides from "./pages/PastRides";
 
@@ -56,16 +53,6 @@ function App() {
           element={
             <ProtectedRoute>
               <UpcomingRides />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* RIDE CHAT */}
-        <Route
-          path="/rides/:rideId/chat"
-          element={
-            <ProtectedRoute>
-              <RideChat />
             </ProtectedRoute>
           }
         />
@@ -126,26 +113,6 @@ function App() {
           element={
             <ProtectedRoute>
               <RatePastRides />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* PAST RIDE DETAILS */}
-        <Route
-          path="/past-rides/:rideId"
-          element={
-            <ProtectedRoute>
-              <PastRideDetails />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* RIDE DETAILS */}
-        <Route
-          path="/rides/:id"
-          element={
-            <ProtectedRoute>
-              <RideDetails />
             </ProtectedRoute>
           }
         />

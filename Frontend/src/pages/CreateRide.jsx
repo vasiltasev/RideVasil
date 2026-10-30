@@ -1,7 +1,13 @@
 import { useState } from "react";
 import api from "../api/axios";
 import { useNavigate } from "react-router-dom";
+import { ArrowRight, CarFront, CircleDot, MapPin, MessageCircle, Plus, ShieldCheck, Users } from "lucide-react";
 import Navbar from "../components/Navbar";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import StatusBadge from "../components/ui/StatusBadge";
+import RouteMap from "../components/ui/RouteMap";
+import TextField from "../components/ui/TextField";
 
 const CreateRide = () => {
   const navigate = useNavigate();
@@ -9,7 +15,8 @@ const CreateRide = () => {
   const [form, setForm] = useState({
     fromCityId: null,
     toCityId: null,
-    departureTime: "",
+    departureDate: "",
+    departureClock: "",
     availableSeats: "",
     pricePerSeat: "",
     notes: "",
@@ -28,6 +35,9 @@ const CreateRide = () => {
 
   const [fromSuggestions, setFromSuggestions] = useState([]);
   const [toSuggestions, setToSuggestions] = useState([]);
+
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
     setForm({
@@ -94,17 +104,20 @@ const CreateRide = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
     if (!form.fromCityId || !form.toCityId) {
-      alert("Please select cities from the dropdown.");
+      setError("Please select both cities from the suggestions list.");
       return;
     }
+
+    setSubmitting(true);
 
     try {
       await api.post("/Rides/create", {
         fromCityId: form.fromCityId,
         toCityId: form.toCityId,
-        departureTime: new Date(form.departureTime).toISOString(),
+        departureTime: new Date(`${form.departureDate}T${form.departureClock}`).toISOString(),
         availableSeats: Number(form.availableSeats),
         pricePerSeat: Number(form.pricePerSeat),
         notes: form.notes || null,
@@ -118,228 +131,440 @@ const CreateRide = () => {
         externalPassengers
       });
 
-      navigate("/");
+      navigate("/my-rides");
     } catch (err) {
       console.error(err.response?.data || err.message);
-      alert("Failed to create ride");
+      setError(err.response?.data?.message || "Failed to create ride. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  const cityDropdown = (suggestions, onSelect) => suggestions.length > 0 && (
+    <div style={suggestionsBox}>
+      {suggestions.map(city => (
+        <div
+          key={city.id}
+          className="rf-suggestion"
+          onClick={() => onSelect(city)}
+          style={suggestionItem}
+        >
+          {city.name}
+        </div>
+      ))}
+    </div>
+  );
+
   return (
-    <>
+    <div style={background}>
       <Navbar />
 
-      <div style={page}>
-        <div style={card}>
+      <div className="rf-page" style={page}>
 
-          <h2 style={title}>Create Ride</h2>
+        {/* PAGE INTRODUCTION */}
 
-          <form onSubmit={handleSubmit}>
+        <div style={intro}>
+          <div>
+            <div style={eyebrow}>MAKE ROOM FOR A SHARED JOURNEY</div>
+            <h1 style={pageTitle}>Create a ride</h1>
+            <p style={pageSubtitle}>Your route, your car, a little good company. Add the details below.</p>
+          </div>
+          <StatusBadge tone="accent">New ride</StatusBadge>
+        </div>
 
-            {/* FROM CITY */}
-            <div style={fieldWrapper}>
-              <input
-                value={fromCityInput}
-                placeholder="From city"
-                onChange={handleFromCityChange}
-                required
-                style={input}
-              />
+        <div className="rf-search-layout" style={layout}>
 
-              {fromSuggestions.length > 0 && (
-                <div style={suggestions}>
-                  {fromSuggestions.map(city => (
-                    <div
-                      key={city.id}
-                      onClick={() => selectFromCity(city)}
-                      style={suggestionItem}
-                    >
-                      {city.name}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+          {/* FORM */}
 
-            {/* TO CITY */}
-            <div style={fieldWrapper}>
-              <input
-                value={toCityInput}
-                placeholder="To city"
-                onChange={handleToCityChange}
-                required
-                style={input}
-              />
+          <form onSubmit={handleSubmit} style={formColumn}>
 
-              {toSuggestions.length > 0 && (
-                <div style={suggestions}>
-                  {toSuggestions.map(city => (
-                    <div
-                      key={city.id}
-                      onClick={() => selectToCity(city)}
-                      style={suggestionItem}
-                    >
-                      {city.name}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <input type="datetime-local" name="departureTime" onChange={handleChange} required style={input}/>
-            <input name="availableSeats" placeholder="Seats" type="number" onChange={handleChange} required style={input}/>
-            <input name="pricePerSeat" placeholder="Price per seat" type="number" onChange={handleChange} required style={input}/>
-            <input name="notes" placeholder="Notes (optional)" onChange={handleChange} style={input}/>
-
-            {/* CAR DETAILS */}
-            <h3 style={section}>Car Details</h3>
-
-            <input name="carMake" placeholder="Car Make" onChange={handleChange} required style={input}/>
-            <input name="carModel" placeholder="Car Model" onChange={handleChange} required style={input}/>
-            <input name="carYear" placeholder="Car Year" type="number" onChange={handleChange} required style={input}/>
-            <input name="licensePlate" placeholder="License Plate" onChange={handleChange} required style={input}/>
-            <input name="carColor" placeholder="Car Color" onChange={handleChange} required style={input}/>
-
-            {/* EXTERNAL PASSENGERS */}
-            <h3 style={section}>Passengers without account</h3>
-
-            {externalPassengers.map((p, index) => (
-              <div key={index} style={passengerRow}>
-                <input
-                  placeholder="Name"
-                  value={p.name}
-                  style={inputSmall}
-                  onChange={(e) => updateExternalPassenger(index, "name", e.target.value)}
-                />
-
-                <input
-                  placeholder="Last Name"
-                  value={p.lastName}
-                  style={inputSmall}
-                  onChange={(e) => updateExternalPassenger(index, "lastName", e.target.value)}
-                />
-
-                <button type="button" style={removeButton} onClick={() => removeExternalPassenger(index)}>
-                  ✕
-                </button>
+            <Card>
+              <div style={cardHeading}>
+                <h2 style={cardTitle}>Trip details</h2>
+                <span style={stepLabel}>01 / THE JOURNEY</span>
               </div>
-            ))}
 
-            <button type="button" onClick={addExternalPassenger} style={addPassengerBtn}>
-              Add Passenger
-            </button>
+              <div className="rf-field-row" style={row}>
+                <div style={cityField}>
+                  <TextField
+                    label="From city"
+                    icon={CircleDot}
+                    placeholder="Where are you leaving from?"
+                    value={fromCityInput}
+                    onChange={handleFromCityChange}
+                    autoComplete="off"
+                    required
+                  />
+                  {cityDropdown(fromSuggestions, selectFromCity)}
+                </div>
 
-            <button type="submit" style={submitBtn}>
-              Create Ride
-            </button>
+                <div style={cityField}>
+                  <TextField
+                    label="To city"
+                    icon={MapPin}
+                    placeholder="Where are you going?"
+                    value={toCityInput}
+                    onChange={handleToCityChange}
+                    autoComplete="off"
+                    required
+                  />
+                  {cityDropdown(toSuggestions, selectToCity)}
+                </div>
+              </div>
+
+              <div className="rf-field-row" style={row}>
+                <TextField label="Departure date" type="date" name="departureDate" value={form.departureDate} onChange={handleChange} required />
+                <TextField label="Departure time" type="time" name="departureClock" value={form.departureClock} onChange={handleChange} required />
+              </div>
+
+              <div className="rf-field-row" style={row}>
+                <TextField label="Available seats" icon={Users} type="number" min="1" name="availableSeats" placeholder="Number of seats to offer" value={form.availableSeats} onChange={handleChange} required />
+                <TextField label="Price per seat" type="number" min="1" name="pricePerSeat" placeholder="Enter price" value={form.pricePerSeat} onChange={handleChange} required />
+              </div>
+
+              <label style={notesField}>
+                <span style={fieldLabel}>Notes · optional</span>
+                <textarea
+                  className="rf-textarea"
+                  name="notes"
+                  placeholder="Meeting point, luggage space, or anything your passengers should know…"
+                  value={form.notes}
+                  onChange={handleChange}
+                  rows={3}
+                  style={textarea}
+                />
+              </label>
+            </Card>
+
+            <Card>
+              <div style={cardHeading}>
+                <h2 style={cardTitle}>Car details</h2>
+                <span style={stepLabel}>02 / YOUR WHEELS</span>
+              </div>
+
+              <div className="rf-field-row" style={row}>
+                <TextField label="Car make" name="carMake" placeholder="e.g. Volkswagen" value={form.carMake} onChange={handleChange} required />
+                <TextField label="Car model" name="carModel" placeholder="e.g. Golf" value={form.carModel} onChange={handleChange} required />
+              </div>
+
+              <div className="rf-field-row" style={row}>
+                <TextField label="Car year" type="number" name="carYear" placeholder="YYYY" value={form.carYear} onChange={handleChange} required />
+                <TextField label="Car color" name="carColor" placeholder="Enter color" value={form.carColor} onChange={handleChange} required />
+              </div>
+
+              <TextField label="License plate" icon={CarFront} name="licensePlate" placeholder="Enter license plate" value={form.licensePlate} onChange={handleChange} required />
+            </Card>
+
+            <Card>
+              <div style={cardHeading}>
+                <h2 style={cardTitle}>Passengers without accounts</h2>
+                <span style={stepLabel}>03 / BRING YOUR PEOPLE</span>
+              </div>
+
+              <p style={helperText}>Already bringing someone along? Add their name so everyone knows who’s joining.</p>
+
+              {externalPassengers.map((p, index) => (
+                <div key={index} className="rf-field-row" style={{ ...row, alignItems: "flex-end" }}>
+                  <TextField
+                    label="First name"
+                    placeholder="First name"
+                    value={p.name}
+                    onChange={(e) => updateExternalPassenger(index, "name", e.target.value)}
+                    required
+                  />
+                  <TextField
+                    label="Last name"
+                    placeholder="Last name"
+                    value={p.lastName}
+                    onChange={(e) => updateExternalPassenger(index, "lastName", e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="rf-link"
+                    onClick={() => removeExternalPassenger(index)}
+                    style={removeButton}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+
+              <Button variant="secondary" icon={Plus} onClick={addExternalPassenger} style={{ alignSelf: "flex-start" }}>
+                Add passenger
+              </Button>
+            </Card>
+
+            {error && <div role="alert" style={errorBox}>{error}</div>}
+
+            <div style={submitRow}>
+              <span style={mutedSmall}>Review your details before sharing your ride.</span>
+              <Button type="submit" icon={ArrowRight} disabled={submitting}>
+                {submitting ? "Creating…" : "Create ride"}
+              </Button>
+            </div>
 
           </form>
 
+          {/* SIDE COLUMN */}
+
+          <div style={sideColumn}>
+
+            <RouteMap
+              from={form.fromCityId ? fromCityInput : "Your start"}
+              to={form.toCityId ? toCityInput : "Your destination"}
+            />
+
+            <div style={tipsCard}>
+              <h2 style={cardTitle}>A good ride starts here</h2>
+              <div style={tip}><MapPin size={18} strokeWidth={1.5} color="var(--rf-coral)" /> Be clear about your meeting point.</div>
+              <div style={tip}><CarFront size={18} strokeWidth={1.5} color="var(--rf-coral)" /> Help passengers recognize your car.</div>
+              <div style={tip}><MessageCircle size={18} strokeWidth={1.5} color="var(--rf-coral)" /> Keep everyone in the loop in group chat.</div>
+            </div>
+
+            <div style={note}>
+              <ShieldCheck size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
+              <span>You’re in control. Review seat requests and manage your passengers from Driver hub.</span>
+            </div>
+
+          </div>
+
         </div>
+
       </div>
-    </>
+    </div>
   );
 };
 
 export default CreateRide;
 
-/* STYLES */
+
+/* PAGE */
+
+const background = {
+  minHeight: "100%",
+  background: "var(--rf-page)"
+};
 
 const page = {
-  padding: "40px",
+  boxSizing: "border-box",
+  maxWidth: "1440px",
+  margin: "0 auto",
+  padding: "40px 56px 72px",
   display: "flex",
-  justifyContent: "center"
+  flexDirection: "column",
+  gap: "28px",
+  fontFamily: "var(--rf-font)",
+  color: "var(--rf-text)"
 };
 
-const card = {
-  width: "100%",
-  maxWidth: "520px",
-  background: "white",
-  padding: "28px",
-  borderRadius: "12px",
-  border: "1px solid #E5E7EB",
-  boxShadow: "0 4px 14px rgba(0,0,0,0.08)"
+const intro = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-end",
+  flexWrap: "wrap",
+  gap: "16px"
 };
 
-const title = {
-  marginBottom: "20px",
-  color: "#1E3A8A"
+const eyebrow = {
+  fontSize: "11px",
+  fontWeight: 700,
+  letterSpacing: "1.8px",
+  color: "var(--rf-text-accent)"
 };
 
-const section = {
-  marginTop: "18px",
-  marginBottom: "10px",
-  fontWeight: "600"
+const pageTitle = {
+  margin: "10px 0 0",
+  fontFamily: "'Inter', var(--rf-font)",
+  fontSize: "40px",
+  fontWeight: 600,
+  lineHeight: 1.1,
+  color: "var(--rf-text)"
 };
 
-const fieldWrapper = {
-  position: "relative",
-  marginBottom: "12px"
+const pageSubtitle = {
+  margin: "10px 0 0",
+  fontSize: "16px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
 };
 
-const input = {
-  width: "100%",
-  padding: "9px 11px",
-  borderRadius: "6px",
-  border: "1px solid #D1D5DB",
-  marginBottom: "10px"
+const layout = {
+  display: "flex",
+  alignItems: "flex-start",
+  gap: "28px"
 };
 
-const inputSmall = {
+
+/* FORM */
+
+const formColumn = {
   flex: 1,
-  padding: "7px 9px",
-  borderRadius: "6px",
-  border: "1px solid #D1D5DB"
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "24px"
 };
 
-const suggestions = {
+const cardHeading = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "baseline",
+  gap: "12px"
+};
+
+const cardTitle = {
+  margin: 0,
+  fontSize: "20px",
+  fontWeight: 700,
+  lineHeight: 1.45,
+  color: "var(--rf-text)"
+};
+
+const stepLabel = {
+  fontSize: "11px",
+  letterSpacing: "1px",
+  color: "var(--rf-text-secondary)",
+  whiteSpace: "nowrap"
+};
+
+const row = {
+  display: "flex",
+  gap: "16px"
+};
+
+const cityField = {
+  position: "relative",
+  flex: 1,
+  minWidth: 0,
+  display: "flex"
+};
+
+const suggestionsBox = {
   position: "absolute",
-  width: "100%",
-  background: "white",
-  border: "1px solid #ccc",
-  borderRadius: "6px",
-  boxShadow: "0 4px 10px rgba(0,0,0,0.1)",
-  zIndex: 10
+  top: "calc(100% + 6px)",
+  left: 0,
+  right: 0,
+  zIndex: 10,
+  padding: "6px",
+  background: "var(--rf-surface)",
+  border: "1px solid var(--rf-border)",
+  borderRadius: "12px",
+  boxShadow: "0 12px 32px rgba(50, 37, 31, 0.14)"
 };
 
 const suggestionItem = {
-  padding: "8px 10px",
+  padding: "10px 12px",
+  borderRadius: "8px",
+  fontSize: "14px",
   cursor: "pointer"
 };
 
-const passengerRow = {
+const notesField = {
   display: "flex",
-  gap: "6px",
-  marginBottom: "8px"
+  flexDirection: "column",
+  gap: "8px"
+};
+
+const fieldLabel = {
+  fontSize: "13px",
+  fontWeight: 700,
+  color: "var(--rf-text)"
+};
+
+const textarea = {
+  boxSizing: "border-box",
+  width: "100%",
+  minHeight: "96px",
+  padding: "12px 14px",
+  resize: "vertical",
+  background: "var(--rf-field)",
+  border: "1px solid var(--rf-border)",
+  borderRadius: "10px",
+  outline: "none",
+  fontFamily: "inherit",
+  fontSize: "14px",
+  lineHeight: 1.45,
+  color: "var(--rf-text)"
+};
+
+const helperText = {
+  margin: 0,
+  fontSize: "13px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
 };
 
 const removeButton = {
-  background: "#ef4444",
-  color: "white",
+  flexShrink: 0,
+  height: "48px",
+  padding: "0 12px",
   border: "none",
-  borderRadius: "6px",
-  padding: "6px 10px",
+  borderRadius: 0,
+  background: "none",
+  fontFamily: "inherit",
+  fontSize: "14px",
+  fontWeight: 700,
+  color: "var(--rf-text)",
   cursor: "pointer"
 };
 
-const addPassengerBtn = {
-  marginTop: "5px",
-  marginBottom: "18px",
-  padding: "8px 12px",
-  borderRadius: "6px",
-  border: "none",
-  background: "#1E3A8A",
-  color: "white",
-  cursor: "pointer"
+const errorBox = {
+  padding: "12px 14px",
+  borderRadius: "10px",
+  background: "var(--rf-danger-soft)",
+  color: "var(--rf-text-danger)",
+  fontSize: "13px",
+  fontWeight: 700
 };
 
-const submitBtn = {
-  width: "100%",
-  padding: "12px",
-  borderRadius: "8px",
-  border: "none",
-  background: "#1E3A8A",
-  color: "white",
-  fontWeight: "600",
-  cursor: "pointer"
+const submitRow = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "12px"
+};
+
+const mutedSmall = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+
+/* SIDE COLUMN */
+
+const sideColumn = {
+  width: "420px",
+  flexShrink: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "20px"
+};
+
+const tipsCard = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "16px",
+  padding: "28px",
+  borderRadius: "18px",
+  background: "var(--rf-accent-soft)"
+};
+
+const tip = {
+  display: "flex",
+  alignItems: "center",
+  gap: "12px",
+  fontSize: "14px"
+};
+
+const note = {
+  display: "flex",
+  gap: "12px",
+  padding: "16px",
+  borderRadius: "10px",
+  background: "var(--rf-muted)",
+  fontSize: "12px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
 };

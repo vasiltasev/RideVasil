@@ -83,11 +83,19 @@ public class RatingService : IRatingService
     {
         var ratings = await _ratingRepository.GetForUserAsync(userId);
 
+        // look up each reviewer once so the reviews page can show who wrote them
+        var reviewers = new Dictionary<Guid, User?>();
+        foreach (var fromUserId in ratings.Select(r => r.FromUserId).Distinct())
+            reviewers[fromUserId] = await _userRepository.GetByIdAsync(fromUserId);
+
         return ratings.Select(r => new RatingResponse
         {
             Id = r.Id,
             RideId = r.RideId,
             FromUserId = r.FromUserId,
+            FromUserName = reviewers[r.FromUserId]?.Name ?? "Unknown",
+            FromUserLastName = reviewers[r.FromUserId]?.LastName ?? "",
+            FromUserProfilePictureUrl = reviewers[r.FromUserId]?.ProfilePictureUrl,
             ToUserId = r.ToUserId,
             Score = r.Score,
             Comment = r.Comment,

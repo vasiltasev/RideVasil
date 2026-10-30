@@ -19,6 +19,9 @@ namespace RideVasil.Services.DTOs.Rides
         public string LicensePlate { get; set; }
         public string CarColor { get; set; }
 
+        public decimal PricePerSeat { get; set; }
+        public string? Notes { get; set; }
+
         public List<UpdateExternalPassengerDto> ExternalPassengers { get; set; } = new();
     }
 }

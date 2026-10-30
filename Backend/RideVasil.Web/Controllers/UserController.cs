@@ -48,7 +48,17 @@ namespace RideVasil.Web.Controllers
         public async Task<IActionResult> UploadProfilePicture(IFormFile file)
         {
             if (file == null || file.Length == 0)
-                return BadRequest("File is required");
+                return BadRequest(new { message = "File is required" });
+
+            // only images, max 5 MB (uploads are served publicly from wwwroot)
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+
+            if (!allowedExtensions.Contains(extension))
+                return BadRequest(new { message = "Please upload a JPG, PNG or WEBP image" });
+
+            if (file.Length > 5 * 1024 * 1024)
+                return BadRequest(new { message = "The image must be 5 MB or smaller" });
 
             var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 

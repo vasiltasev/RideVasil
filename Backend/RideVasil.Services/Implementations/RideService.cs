@@ -279,11 +279,16 @@ namespace RideVasil.Services.Implementations
             if (ride.Status == RideStatus.Completed || ride.Status == RideStatus.Cancelled)
                 throw new BadRequestException("Cannot edit this ride");
 
+            if (request.PricePerSeat <= 0)
+                throw new BadRequestException("Price per seat must be greater than 0");
+
             ride.CarMake = request.CarMake;
             ride.CarModel = request.CarModel;
             ride.CarYear = request.CarYear;
             ride.LicensePlate = request.LicensePlate;
             ride.CarColor = request.CarColor;
+            ride.PricePerSeat = request.PricePerSeat;
+            ride.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes;
 
 
             var existingPassengers = await _externalPassengerRepository.GetByRideIdAsync(rideId);

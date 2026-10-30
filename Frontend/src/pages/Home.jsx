@@ -1,7 +1,23 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, CircleDot, MapPin, Search, ShieldCheck, Star } from "lucide-react";
 import Navbar from "../components/Navbar";
 import api from "../api/axios";
+import Avatar from "../components/ui/Avatar";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import StatusBadge from "../components/ui/StatusBadge";
+import TextField from "../components/ui/TextField";
+
+const API_HOST = "https://localhost:7261";
+
+// "sortBy:sortOrder" values; "" = backend default (earliest departure first)
+const SORT_OPTIONS = [
+  { value: "", label: "Earliest departure" },
+  { value: "departure:desc", label: "Latest departure" },
+  { value: "price:asc", label: "Lowest price" },
+  { value: "price:desc", label: "Highest price" }
+];
 
 function Home() {
 
@@ -19,11 +35,14 @@ function Home() {
   const [departureDate, setDepartureDate] = useState("");
 
   const [driverGender, setDriverGender] = useState("");
-  const [sortBy, setSortBy] = useState("");
-  const [sortOrder, setSortOrder] = useState("");
+  const [sort, setSort] = useState("");
 
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+
+  const [searchError, setSearchError] = useState("");
+  const [rideErrors, setRideErrors] = useState({});
 
   const [page, setPage] = useState(1);
 
@@ -81,10 +100,22 @@ function Home() {
     setToSuggestions([]);
   };
 
-  const performSearch = async (targetPage) => {
+  const swapCities = () => {
+
+    setFromCity(toCity);
+    setFromCityId(toCityId);
+    setToCity(fromCity);
+    setToCityId(fromCityId);
+    setFromSuggestions([]);
+    setToSuggestions([]);
+  };
+
+  const performSearch = async (targetPage, sortValue = sort, genderValue = driverGender) => {
+
+    setSearchError("");
 
     if (!fromCityId || !toCityId) {
-      alert("Please select cities from the list.");
+      setSearchError("Please select both cities from the suggestions list.");
       return;
     }
 
@@ -100,24 +131,26 @@ function Home() {
         PageSize: 10
       };
 
-      if (driverGender !== "")
-        params.DriverGender = parseInt(driverGender);
+      if (genderValue !== "")
+        params.DriverGender = parseInt(genderValue);
 
-      if (sortBy)
+      if (sortValue) {
+        const [sortBy, sortOrder] = sortValue.split(":");
         params.SortBy = sortBy;
-
-      if (sortOrder)
         params.SortOrder = sortOrder;
+      }
 
       const res = await api.get("/rides/search", { params });
 
       setRides(res.data || []);
       setPage(targetPage);
+      setHasSearched(true);
+      setRideErrors({});
 
     } catch (err) {
 
       console.error("SEARCH ERROR:", err);
-      alert("Failed to search rides");
+      setSearchError("Failed to search rides. Please try again.");
 
     } finally {
 
@@ -130,11 +163,23 @@ function Home() {
     performSearch(1);
   };
 
+  const resetFilters = () => {
+
+    setSort("");
+    setDriverGender("");
+
+    if (hasSearched) performSearch(1, "", "");
+  };
+
   const changePage = (newPage) => {
 
     if (newPage < 1) return;
 
     performSearch(newPage);
+  };
+
+  const setRideError = (rideId, message) => {
+    setRideErrors(prev => ({ ...prev, [rideId]: message }));
   };
 
   const handleRequestSeat = async (rideId) => {
@@ -147,7 +192,7 @@ function Home() {
 
     } catch (err) {
 
-      alert(err.response?.data?.message || "Failed to request seat");
+      setRideError(rideId, err.response?.data?.message || "Failed to request seat");
 
     }
   };
@@ -162,427 +207,795 @@ function Home() {
 
     } catch {
 
-      alert("Failed to leave ride");
+      setRideError(rideId, "Failed to leave ride");
 
     }
   };
 
-  const getRequestStatusLabel = (status) => {
+  const getRequestStatus = (status) => {
 
     switch (status) {
 
-      case 0: return "Pending";
-      case 1: return "Accepted";
-      case 2: return "Rejected";
-      case 3: return "Cancelled";
-      default: return "Unknown";
+      case 0: return { label: "Request pending", tone: "accent" };
+      case 1: return { label: "Seat confirmed", tone: "success" };
+      case 2: return { label: "Request declined", tone: "danger" };
+      case 3: return { label: "Request cancelled", tone: "neutral" };
+      default: return { label: "Unknown", tone: "neutral" };
 
     }
   };
 
-  const getStatusLabel = (status) => {
-
-    switch (status) {
-
-      case 0: return "Created";
-      case 1: return "Active";
-      case 2: return "Completed";
-      case 3: return "Cancelled";
-      default: return "Unknown";
-
-    }
-  };
+  const sortLabel = SORT_OPTIONS.find(o => o.value === sort)?.label;
 
   return (
 
-    <>
+    <div style={background}>
       <Navbar />
 
-      <div style={pageLayout}>
+      <div className="rf-page" style={page_}>
 
-        {/* LEFT FILTER PANEL */}
+        {/* PAGE INTRODUCTION */}
 
-        <div style={filterPanel}>
-
-          <h2 style={panelTitle}>Search Rides</h2>
-
-          <div style={{ position: "relative" }}>
-            <input
-              type="text"
-              placeholder="From city"
-              value={fromCity}
-              onChange={handleFromChange}
-              style={input}
-            />
-
-            {fromSuggestions.length > 0 && (
-              <div style={suggestionsBox}>
-                {fromSuggestions.map(city => (
-                  <div
-                    key={city.id}
-                    onClick={() => selectFromCity(city)}
-                    style={suggestionItem}
-                  >
-                    {city.name}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div style={{ position: "relative", marginTop: "12px" }}>
-            <input
-              type="text"
-              placeholder="To city"
-              value={toCity}
-              onChange={handleToChange}
-              style={input}
-            />
-
-            {toSuggestions.length > 0 && (
-              <div style={suggestionsBox}>
-                {toSuggestions.map(city => (
-                  <div
-                    key={city.id}
-                    onClick={() => selectToCity(city)}
-                    style={suggestionItem}
-                  >
-                    {city.name}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <input
-            type="date"
-            value={departureDate}
-            onChange={(e) => setDepartureDate(e.target.value)}
-            style={{ ...input, marginTop: "12px" }}
-          />
-
-          <select
-            value={driverGender}
-            onChange={(e) => setDriverGender(e.target.value)}
-            style={{ ...input, marginTop: "12px" }}
-          >
-            <option value="">Any driver</option>
-            <option value="0">Male driver</option>
-            <option value="1">Female driver</option>
-          </select>
-
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            style={{ ...input, marginTop: "12px" }}
-          >
-            <option value="">Sort By</option>
-            <option value="price">Price</option>
-            <option value="departure">Departure Time</option>
-          </select>
-
-          <select
-            value={sortOrder}
-            onChange={(e) => setSortOrder(e.target.value)}
-            style={{ ...input, marginTop: "12px" }}
-          >
-            <option value="">Order</option>
-            <option value="asc">Ascending</option>
-            <option value="desc">Descending</option>
-          </select>
-            <hr></hr>
-          <button onClick={handleSearch} className="primary-button">
-            Search
-          </button>
-
+        <div>
+          <div style={eyebrow}>THE ROAD IS BETTER TOGETHER</div>
+          <h1 style={pageTitle}>Where are you headed?</h1>
+          <p style={pageSubtitle}>Find a shared ride and make the journey part of the story.</p>
         </div>
 
-        {/* RESULTS */}
+        {/* SEARCH BAR */}
 
-        <div style={resultsPanel}>
+        <Card style={searchCard}>
 
-          {loading && <p>Searching rides...</p>}
+          <div className="rf-search-bar" style={searchBar}>
 
-          {rides.length > 0 && (
-
-            <>
-              <h3 style={{ color: "#1E3A8A" }}>Results</h3>
-
-              {rides.map(ride => (
-
-                <div key={ride.id} style={rideCard}>
-
-                  <div
-                    onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
-                    style={driverHeader}
-                  >
-
-                    <img
-                      src={
-                        ride.driverProfilePictureUrl
-                          ? `https://localhost:7261${ride.driverProfilePictureUrl}`
-                          : "/default-avatar.png"
-                      }
-                      style={avatar}
-                    />
-
-                    <div>
-                      <strong>{ride.driverName} {ride.driverLastName}</strong>
-                      <div style={{ fontSize: 12, color: "#777" }}>
-                        Rating: {ride.driverRating ?? "N/A"}
-                      </div>
-                    </div>
-
-                  </div>
-
-                  <div style={route}>
-                    {ride.fromCityName} → {ride.toCityName}
-                  </div>
-
-                  <div>Departure: {new Date(ride.departureTime).toLocaleString()}</div>
-                  <div>Status: {getStatusLabel(ride.status)}</div>
-                  <div>Seats: {ride.availableSeats}</div>
-                  <div>Price: {ride.pricePerSeat}</div>
-
-                  <div style={{ marginTop: 8 }}>
-                    <strong>Car:</strong> {ride.carMake} {ride.carModel} ({ride.carYear})
-                  </div>
-
-                  <div>Color: {ride.carColor}</div>
-                  {ride.passengers && ride.passengers.length > 0 && (
-
-                    <div style={{ marginTop: "12px" }}>
-
-                      <strong>Passengers:</strong>
-
-                      <div style={{
-                        marginTop: "8px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "6px"
-                      }}>
-
-                        {ride.passengers.map(p => (
-
-                          <div
-                            key={p.id}
-                            onClick={() => navigate(`/users/${p.id}/reviews`)}
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "8px",
-                              cursor: "pointer"
-                            }}
-                          >
-
-                            <img
-                              src={
-                                p.profilePictureUrl
-                                  ? `https://localhost:7261${p.profilePictureUrl}`
-                                  : "/default-avatar.png"
-                              }
-                              style={{
-                                width: 28,
-                                height: 28,
-                                borderRadius: "50%",
-                                objectFit: "cover"
-                              }}
-                            />
-
-                            <span style={{ fontSize: "14px" }}>
-                              {p.name} {p.lastName}
-                            </span>
-
-                          </div>
-
-                        ))}
-
-                      </div>
-
-                    </div>
-
-                  )}
-                  {ride.externalPassengers && ride.externalPassengers.length > 0 && (
-
-                    <div style={{ marginTop: "10px" }}>
-
-                      <strong>Additional passengers:</strong>
-
-                      <div style={{
-                        marginTop: "5px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "4px"
-                      }}>
-
-                        {ride.externalPassengers.map(p => (
-
-                          <div key={p.id}>
-                            {p.name} {p.lastName}
-                          </div>
-
-                        ))}
-
-                      </div>
-
-                    </div>
-
-                  )}
-
-                  {ride.myRequestStatus == null && (
-                    <button
-                      className="primary-button"
-                      onClick={() => handleRequestSeat(ride.id)}
-                      style={{width: "40%"}}
+            <div style={cityField}>
+              <TextField
+                label="Leaving from"
+                icon={CircleDot}
+                type="text"
+                placeholder="From city"
+                value={fromCity}
+                onChange={handleFromChange}
+                autoComplete="off"
+              />
+              {fromSuggestions.length > 0 && (
+                <div style={suggestionsBox}>
+                  {fromSuggestions.map(city => (
+                    <div
+                      key={city.id}
+                      className="rf-suggestion"
+                      onClick={() => selectFromCity(city)}
+                      style={suggestionItem}
                     >
-                      Request Seat
-                    </button>
-                  )}
-
-                  {ride.myRequestStatus != null && (
-                    <div style={{ marginTop: 10 }}>
-                      Your Request: {getRequestStatusLabel(ride.myRequestStatus)}
+                      {city.name}
                     </div>
-                  )}
+                  ))}
+                </div>
+              )}
+            </div>
 
-                  {ride.myRequestStatus === 1 && (
-                    <button
-                      style={actionButton}
-                      onClick={() => handleLeaveRide(ride.id)}
+            <button
+              type="button"
+              className="rf-swap-button"
+              onClick={swapCities}
+              aria-label="Swap cities"
+              style={swapButton}
+            >
+              <ArrowLeftRight size={18} strokeWidth={1.5} />
+            </button>
+
+            <div style={cityField}>
+              <TextField
+                label="Going to"
+                icon={MapPin}
+                type="text"
+                placeholder="To city"
+                value={toCity}
+                onChange={handleToChange}
+                autoComplete="off"
+              />
+              {toSuggestions.length > 0 && (
+                <div style={suggestionsBox}>
+                  {toSuggestions.map(city => (
+                    <div
+                      key={city.id}
+                      className="rf-suggestion"
+                      onClick={() => selectToCity(city)}
+                      style={suggestionItem}
                     >
-                      Leave Ride
-                    </button>
-                  )}
+                      {city.name}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
+            <TextField
+              label="Departure"
+              type="date"
+              value={departureDate}
+              onChange={(e) => setDepartureDate(e.target.value)}
+            />
+
+            <Button icon={Search} onClick={handleSearch} disabled={loading} style={{ flexShrink: 0 }}>
+              Search rides
+            </Button>
+
+          </div>
+
+          {searchError && <div role="alert" style={errorBox}>{searchError}</div>}
+
+        </Card>
+
+        <div className="rf-search-layout" style={layout}>
+
+          {/* FILTER PANEL */}
+
+          <div style={sidebar}>
+
+            <Card style={filterCard}>
+
+              <h2 style={cardTitle}>Refine your ride</h2>
+
+              <TextField as="select" label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>
+                {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </TextField>
+
+              <TextField as="select" label="Driver" value={driverGender} onChange={(e) => setDriverGender(e.target.value)}>
+                <option value="">Any driver</option>
+                <option value="0">Male driver</option>
+                <option value="1">Female driver</option>
+              </TextField>
+
+              {/* not supported by the backend search yet */}
+              <TextField as="select" label="Minimum seats · coming soon" disabled>
+                <option>Any</option>
+              </TextField>
+
+              <TextField as="select" label="Vehicle · coming soon" disabled>
+                <option>All cars</option>
+              </TextField>
+
+              <TextField as="select" label="Driver rating · coming soon" disabled>
+                <option>Any rating</option>
+              </TextField>
+
+              <div style={divider} />
+
+              <TextField label="Maximum price per seat · coming soon" placeholder="No limit" disabled />
+
+              <Button variant="secondary" fullWidth onClick={handleSearch} disabled={loading}>
+                Apply filters
+              </Button>
+
+              <button type="button" className="rf-link" onClick={resetFilters} style={resetLink}>
+                Reset all filters
+              </button>
+
+            </Card>
+
+            <div style={note}>
+              <ShieldCheck size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
+              <span>Get to know your driver. Check their rating and trip details before requesting a seat.</span>
+            </div>
+
+          </div>
+
+          {/* RESULTS */}
+
+          <div style={results}>
+
+            {loading && <p style={mutedText}>Searching rides…</p>}
+
+            {!loading && !hasSearched && (
+              <Card style={emptyState}>
+                <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
+                <h2 style={cardTitle}>Find your next ride</h2>
+                <p style={emptyText}>Choose where you’re leaving from and where you’re going to see available rides.</p>
+              </Card>
+            )}
+
+            {!loading && hasSearched && rides.length === 0 && (
+              <Card style={emptyState}>
+                <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
+                <h2 style={cardTitle}>No rides match your search</h2>
+                <p style={emptyText}>Try another date or a nearby city.</p>
+              </Card>
+            )}
+
+            {!loading && rides.length > 0 && (
+
+              <>
+                <div style={resultsHeader}>
+                  <span style={resultsCount}>
+                    {rides.length} {rides.length === 1 ? "ride" : "rides"} available{page > 1 ? ` · page ${page}` : ""}
+                  </span>
+                  <span style={mutedSmall}>Sorted by {sortLabel?.toLowerCase()}</span>
                 </div>
 
-              ))}
+                {rides.map(ride => {
 
-              <div style={pagination}>
+                  const request = ride.myRequestStatus != null ? getRequestStatus(ride.myRequestStatus) : null;
+                  const departure = new Date(ride.departureTime);
 
-                <button disabled={page === 1} onClick={() => changePage(page - 1)}>
-                  Previous
-                </button>
+                  return (
 
-                <span>Page {page}</span>
+                    <Card key={ride.id} style={rideCard}>
 
-                <button disabled={rides.length < 10} onClick={() => changePage(page + 1)}>
-                  Next
-                </button>
+                      <div style={rideTop}>
+                        <div
+                          onClick={() => navigate(`/users/${ride.driverId}/reviews`)}
+                          style={driver}
+                        >
+                          <Avatar
+                            size={40}
+                            name={`${ride.driverName} ${ride.driverLastName}`}
+                            src={ride.driverProfilePictureUrl ? `${API_HOST}${ride.driverProfilePictureUrl}` : null}
+                          />
+                          <div>
+                            <div style={strong}>{ride.driverName} {ride.driverLastName}</div>
+                            <div style={ratingLine}>
+                              <Star size={12} strokeWidth={1.5} fill="currentColor" />
+                              {ride.driverRating > 0 ? `${ride.driverRating.toFixed(1)} · Driver rating` : "No ratings yet"}
+                            </div>
+                          </div>
+                        </div>
 
-              </div>
+                        <StatusBadge tone="success">Active</StatusBadge>
+                      </div>
 
-            </>
-          )}
+                      <div style={routeRow}>
+                        <div style={routeEnd}>
+                          <div style={routeLabel}>FROM</div>
+                          <div style={cityName}>{ride.fromCityName}</div>
+                        </div>
+                        <div style={routeLine}>
+                          <span style={routeDot} />
+                          <span style={routeConnector} />
+                          <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
+                        </div>
+                        <div style={routeEnd}>
+                          <div style={routeLabel}>TO</div>
+                          <div style={cityName}>{ride.toCityName}</div>
+                        </div>
+                      </div>
+
+                      <div className="rf-ride-facts" style={facts}>
+                        <div style={fact}>
+                          <div style={factLabel}>Departure</div>
+                          <div style={factValue}>
+                            {departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </div>
+                        </div>
+                        <div style={fact}>
+                          <div style={factLabel}>Seats left</div>
+                          <div style={factValue}>{ride.availableSeats} {ride.availableSeats === 1 ? "seat" : "seats"}</div>
+                        </div>
+                        <div style={priceBlock}>
+                          <div style={price}>{ride.pricePerSeat}</div>
+                          <div style={mutedSmall}>price per seat</div>
+                        </div>
+                      </div>
+
+                      <div style={divider} />
+
+                      {ride.notes?.trim() && (
+                        <div style={notesBox}>
+                          <div style={factLabel}>Notes from the driver</div>
+                          <div style={notesText}>{ride.notes}</div>
+                        </div>
+                      )}
+
+                      <div className="rf-ride-facts" style={facts}>
+                        <div style={fact}>
+                          <div style={factLabel}>Vehicle</div>
+                          <div style={factValue}>
+                            {[`${ride.carMake ?? ""} ${ride.carModel ?? ""}`.trim(), ride.carYear, ride.carColor].filter(Boolean).join(" · ")}
+                          </div>
+                        </div>
+
+                        {ride.passengers?.length > 0 && (
+                          <div style={fact}>
+                            <div style={factLabel}>Passengers</div>
+                            <div style={passengerList}>
+                              {ride.passengers.map(p => (
+                                <span
+                                  key={p.id}
+                                  onClick={() => navigate(`/users/${p.id}/reviews`)}
+                                  style={passenger}
+                                >
+                                  <Avatar
+                                    size={28}
+                                    name={`${p.name} ${p.lastName}`}
+                                    src={p.profilePictureUrl ? `${API_HOST}${p.profilePictureUrl}` : null}
+                                  />
+                                  {p.name} {p.lastName}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {ride.externalPassengers?.length > 0 && (
+                          <div style={fact}>
+                            <div style={factLabel}>Additional passengers</div>
+                            <div style={factValue}>
+                              {ride.externalPassengers.map(p => `${p.name} ${p.lastName}`).join(" · ")}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={rideBottom}>
+                        {request == null ? (
+                          <>
+                            <span style={mutedSmall}>Send a request. The driver confirms your seat.</span>
+                            <Button icon={ArrowUpRight} onClick={() => handleRequestSeat(ride.id)}>
+                              Request seat
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <StatusBadge tone={request.tone}>{request.label}</StatusBadge>
+                            {ride.myRequestStatus === 1 && (
+                              <Button variant="danger" onClick={() => handleLeaveRide(ride.id)}>
+                                Leave ride
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      {rideErrors[ride.id] && <div role="alert" style={errorBox}>{rideErrors[ride.id]}</div>}
+
+                    </Card>
+
+                  );
+                })}
+
+                <div style={pagination}>
+                  <button
+                    type="button"
+                    className="rf-page-button"
+                    disabled={page === 1}
+                    onClick={() => changePage(page - 1)}
+                    style={pageButton}
+                  >
+                    ← Previous
+                  </button>
+
+                  <span style={pageNumber}>{page}</span>
+
+                  <button
+                    type="button"
+                    className="rf-page-button"
+                    disabled={rides.length < 10}
+                    onClick={() => changePage(page + 1)}
+                    style={pageButton}
+                  >
+                    Next →
+                  </button>
+                </div>
+              </>
+            )}
+
+          </div>
 
         </div>
 
       </div>
-    </>
+    </div>
   );
 }
 
-/* LAYOUT */
+export default Home;
 
-const pageLayout = {
-  display: "flex",
-  gap: "40px",
-  padding: "40px",
-  maxWidth: "1400px",
+
+/* PAGE */
+
+const background = {
+  minHeight: "100%",
+  background: "var(--rf-page)"
+};
+
+const page_ = {
+  boxSizing: "border-box",
+  maxWidth: "1440px",
   margin: "0 auto",
-  alignItems: "flex-start",
-  flexWrap: "wrap"
-};
-
-const filterPanel = {
-  width: "320px",
-  minWidth: "260px",
-  background: "white",
-  padding: "25px",
-  borderRadius: "10px",
-  boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
-  height: "fit-content",
-  top: "100px"
-};
-
-const resultsPanel = {
-  flex: 1
-};
-
-const panelTitle = {
-  color: "#1E3A8A",
-  marginBottom: "20px"
-};
-
-/* INPUTS */
-
-const input = {
-  width: "100%",
-  padding: "10px",
-  borderRadius: "6px",
-  border: "1px solid #ccc"
-};
-
-/* RIDE CARD */
-
-const rideCard = {
-  border: "1px solid #E5E7EB",
-  borderRadius: "10px",
-  padding: "18px",
-  marginTop: "15px",
-  background: "white",
-  boxShadow: "0 1px 4px rgba(0,0,0,0.05)"
-};
-
-const driverHeader = {
+  padding: "40px 56px 72px",
   display: "flex",
-  alignItems: "center",
-  gap: "10px",
-  marginBottom: "10px",
-  cursor: "pointer"
+  flexDirection: "column",
+  gap: "28px",
+  fontFamily: "var(--rf-font)",
+  color: "var(--rf-text)"
 };
 
-const avatar = {
-  width: 36,
-  height: 36,
-  borderRadius: "50%",
-  objectFit: "cover"
+const eyebrow = {
+  fontSize: "11px",
+  fontWeight: 700,
+  letterSpacing: "1.8px",
+  color: "var(--rf-text-accent)"
 };
 
-const route = {
-  fontWeight: "bold",
-  marginBottom: "6px"
+const pageTitle = {
+  margin: "10px 0 0",
+  fontFamily: "'Inter', var(--rf-font)",
+  fontSize: "40px",
+  fontWeight: 600,
+  lineHeight: 1.1,
+  color: "var(--rf-text)"
 };
 
-const actionButton = {
-  marginTop: "12px",
-  padding: "8px 14px",
-  background: "#1E3A8A",
-  color: "white",
-  border: "none",
-  borderRadius: "6px",
-  cursor: "pointer"
+const pageSubtitle = {
+  margin: "10px 0 0",
+  fontSize: "16px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
 };
 
-const pagination = {
-  marginTop: "25px",
+
+/* SEARCH BAR */
+
+const searchCard = {
+  padding: "24px",
+  gap: "16px"
+};
+
+const searchBar = {
   display: "flex",
-  gap: "10px",
-  alignItems: "center"
+  alignItems: "flex-end",
+  gap: "12px"
+};
+
+const cityField = {
+  position: "relative",
+  flex: 1,
+  minWidth: 0,
+  display: "flex"
 };
 
 const suggestionsBox = {
   position: "absolute",
-  width: "100%",
-  background: "white",
-  border: "1px solid #ddd",
-  zIndex: 10
+  top: "calc(100% + 6px)",
+  left: 0,
+  right: 0,
+  zIndex: 10,
+  padding: "6px",
+  background: "var(--rf-surface)",
+  border: "1px solid var(--rf-border)",
+  borderRadius: "12px",
+  boxShadow: "0 12px 32px rgba(50, 37, 31, 0.14)"
 };
 
 const suggestionItem = {
-  padding: "8px",
-  cursor: "pointer",
-  borderBottom: "1px solid #eee"
+  padding: "10px 12px",
+  borderRadius: "8px",
+  fontSize: "14px",
+  cursor: "pointer"
 };
 
-export default Home;
+const swapButton = {
+  flexShrink: 0,
+  width: "40px",
+  height: "48px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 0,
+  border: "none",
+  borderRadius: "10px",
+  background: "transparent",
+  color: "var(--rf-coral)",
+  cursor: "pointer"
+};
+
+
+/* LAYOUT */
+
+const layout = {
+  display: "flex",
+  alignItems: "flex-start",
+  gap: "28px"
+};
+
+const sidebar = {
+  width: "280px",
+  flexShrink: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "20px"
+};
+
+const filterCard = {
+  gap: "18px",
+  padding: "24px"
+};
+
+const cardTitle = {
+  margin: 0,
+  fontSize: "20px",
+  fontWeight: 700,
+  lineHeight: 1.45,
+  color: "var(--rf-text)"
+};
+
+const divider = {
+  height: "1px",
+  background: "var(--rf-border)"
+};
+
+const resetLink = {
+  alignSelf: "flex-start",
+  padding: 0,
+  border: "none",
+  borderRadius: 0,
+  background: "none",
+  fontFamily: "inherit",
+  fontSize: "13px",
+  color: "var(--rf-text-secondary)",
+  cursor: "pointer"
+};
+
+const note = {
+  display: "flex",
+  gap: "12px",
+  padding: "16px",
+  borderRadius: "10px",
+  background: "var(--rf-muted)",
+  fontSize: "12px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+
+/* RESULTS */
+
+const results = {
+  flex: 1,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "20px"
+};
+
+const resultsHeader = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "baseline",
+  gap: "12px"
+};
+
+const resultsCount = {
+  fontSize: "20px",
+  fontWeight: 700
+};
+
+const mutedText = {
+  margin: 0,
+  fontSize: "14px",
+  color: "var(--rf-text-secondary)"
+};
+
+const mutedSmall = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+const emptyState = {
+  alignItems: "center",
+  textAlign: "center",
+  gap: "12px",
+  padding: "40px 32px"
+};
+
+const emptyIcon = {
+  width: "56px",
+  height: "56px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "12px",
+  background: "var(--rf-accent-soft)"
+};
+
+const emptyText = {
+  margin: 0,
+  maxWidth: "360px",
+  fontSize: "14px",
+  lineHeight: 1.45,
+  color: "var(--rf-text-secondary)"
+};
+
+
+/* RIDE CARD */
+
+const rideCard = {
+  gap: "22px"
+};
+
+const rideTop = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  gap: "12px"
+};
+
+const driver = {
+  display: "flex",
+  alignItems: "center",
+  gap: "12px",
+  cursor: "pointer"
+};
+
+const strong = {
+  fontSize: "14px",
+  fontWeight: 700
+};
+
+const ratingLine = {
+  display: "flex",
+  alignItems: "center",
+  gap: "4px",
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+const routeRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: "20px"
+};
+
+const routeEnd = {
+  flex: 1,
+  minWidth: 0
+};
+
+const routeLabel = {
+  fontSize: "11px",
+  color: "var(--rf-text-secondary)"
+};
+
+const cityName = {
+  fontSize: "27px",
+  fontWeight: 700,
+  lineHeight: 1.45
+};
+
+const routeLine = {
+  display: "flex",
+  alignItems: "center",
+  gap: "6px",
+  width: "112px",
+  flexShrink: 0
+};
+
+const routeDot = {
+  width: "7px",
+  height: "7px",
+  flexShrink: 0,
+  borderRadius: "50%",
+  border: "1.5px solid var(--rf-coral)"
+};
+
+const routeConnector = {
+  flex: 1,
+  height: "2px",
+  background: "var(--rf-coral)"
+};
+
+const facts = {
+  display: "flex",
+  alignItems: "flex-end",
+  gap: "24px"
+};
+
+const fact = {
+  flex: 1,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: "4px"
+};
+
+const factLabel = {
+  fontSize: "12px",
+  color: "var(--rf-text-secondary)"
+};
+
+const factValue = {
+  fontSize: "15px",
+  fontWeight: 700
+};
+
+const notesBox = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "4px",
+  padding: "14px 16px",
+  borderRadius: "10px",
+  background: "var(--rf-muted)"
+};
+
+const notesText = {
+  fontSize: "14px",
+  lineHeight: 1.45,
+  whiteSpace: "pre-line",
+  overflowWrap: "anywhere"
+};
+
+const priceBlock = {
+  textAlign: "right"
+};
+
+const price = {
+  fontSize: "30px",
+  fontWeight: 700,
+  lineHeight: 1.2
+};
+
+const passengerList = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "10px"
+};
+
+const passenger = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "6px",
+  fontSize: "14px",
+  fontWeight: 700,
+  cursor: "pointer"
+};
+
+const rideBottom = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "12px"
+};
+
+const errorBox = {
+  padding: "12px 14px",
+  borderRadius: "10px",
+  background: "var(--rf-danger-soft)",
+  color: "var(--rf-text-danger)",
+  fontSize: "13px",
+  fontWeight: 700
+};
+
+
+/* PAGINATION */
+
+const pagination = {
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
+  gap: "16px"
+};
+
+const pageButton = {
+  padding: "6px 4px",
+  border: "none",
+  borderRadius: 0,
+  background: "none",
+  fontFamily: "inherit",
+  fontSize: "13px",
+  color: "var(--rf-text-secondary)",
+  cursor: "pointer"
+};
+
+const pageNumber = {
+  width: "32px",
+  height: "32px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "8px",
+  background: "var(--rf-brown)",
+  color: "var(--rf-on-inverse)",
+  fontSize: "13px",
+  fontWeight: 700
+};

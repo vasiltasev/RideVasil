@@ -1,10 +1,40 @@
-import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Bell, ChevronDown, LogOut, Plus, User } from "lucide-react";
 import api from "../api/axios";
+import Avatar from "./ui/Avatar";
+import BrandLogo from "./ui/BrandLogo";
+import Button from "./ui/Button";
+
+const SECTIONS = [
+  { key: "find", label: "Find a ride", to: "/" },
+  { key: "journeys", label: "My journeys", to: "/upcoming-rides" },
+  { key: "driver", label: "Driver hub", to: "/my-rides" }
+];
+
+const JOURNEY_TABS = [
+  { label: "Upcoming rides", to: "/upcoming-rides" },
+  { label: "Past rides", to: "/past-rides" },
+  { label: "Rate rides", to: "/rate-rides" },
+  { label: "Sent requests", to: "/my-requests" }
+];
+
+// which top-level section the current URL belongs to (null = none, e.g. profile)
+function getSection(path) {
+  if (path === "/") return "find";
+  if (JOURNEY_TABS.some(t => path.startsWith(t.to))) return "journeys";
+  if (path.startsWith("/my-rides") || path.startsWith("/create-ride")) return "driver";
+  return null;
+}
 
 function Navbar() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const path = pathname.toLowerCase();
+
   const [user, setUser] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -17,93 +47,288 @@ function Navbar() {
     };
 
     fetchUser();
+
+    // the profile page fires this after a new profile picture is uploaded
+    window.addEventListener("rf-profile-updated", fetchUser);
+    return () => window.removeEventListener("rf-profile-updated", fetchUser);
   }, []);
 
+  // close the account menu when clicking outside it
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [menuOpen]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    navigate("/login");
+  };
+
+  const section = getSection(path);
+  const activeTab = JOURNEY_TABS.find(t => path.startsWith(t.to));
+  const fullName = user ? `${user.name ?? ""} ${user.lastName ?? ""}`.trim() : "";
+
   return (
-    <div style={navbar}>
-      <div style={logo} onClick={() => navigate("/")}>
-        Ride Fixer
+    <header style={header}>
+
+      {/* MAIN NAVIGATION */}
+      <div className="rf-nav-row" style={navRow}>
+        <BrandLogo onClick={() => navigate("/")} />
+
+        <nav className="rf-nav-links" style={navLinks}>
+          {SECTIONS.map(s => {
+            const active = s.key === section;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                className={`rf-nav-pill${active ? " rf-active" : ""}`}
+                onClick={() => navigate(s.to)}
+                style={active ? { ...navPill, ...navPillActive } : navPill}
+              >
+                {s.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div style={actions}>
+          <Button icon={Plus} onClick={() => navigate("/create-ride")}>
+            Create ride
+          </Button>
+
+          {/* notifications are not implemented yet */}
+          <button type="button" className="rf-icon-button" style={iconButton} aria-label="Notifications">
+            <Bell size={20} strokeWidth={1.5} />
+          </button>
+
+          <div ref={menuRef} style={{ position: "relative" }}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(o => !o)}
+              style={accountButton}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+            >
+              <Avatar
+                size={40}
+                name={fullName}
+                src={user?.profilePictureUrl ? `https://localhost:7261${user.profilePictureUrl}` : null}
+              />
+              <ChevronDown size={16} strokeWidth={1.5} color="var(--rf-text-secondary)" />
+            </button>
+
+            {menuOpen && (
+              <div role="menu" style={menu}>
+                {fullName && <div style={menuName}>{fullName}</div>}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="rf-menu-item"
+                  style={menuItem}
+                  onClick={() => { setMenuOpen(false); navigate("/profile"); }}
+                >
+                  <User size={16} strokeWidth={1.5} /> Profile
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="rf-menu-item"
+                  style={{ ...menuItem, color: "var(--rf-text-danger)" }}
+                  onClick={handleLogout}
+                >
+                  <LogOut size={16} strokeWidth={1.5} /> Log out
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div style={menu}>
-        <button className="nav-button" onClick={() => navigate("/")}>
-          Search Ride
-        </button>
+      {/* MY JOURNEYS TABS */}
+      {activeTab && (
+        <div className="rf-tabs" style={tabs}>
+          {JOURNEY_TABS.map(t => {
+            const active = t === activeTab;
+            return (
+              <button
+                key={t.to}
+                type="button"
+                className="rf-tab"
+                onClick={() => navigate(t.to)}
+                style={active ? { ...tab, ...tabActive } : tab}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-        <button className="nav-button" onClick={() => navigate("/create-ride")}>
-          Create Ride
-        </button>
-
-        <button className="nav-button" onClick={() => navigate("/upcoming-rides")}>
-          Upcoming Rides
-        </button>
-
-        <button className="nav-button"   onClick={() => navigate("/past-rides")}>
-          Past Rides
-        </button>
-
-        <button className="nav-button" onClick={() => navigate("/rate-rides")}>
-          Rate Rides
-        </button>
-
-        <button className="nav-button"   onClick={() => navigate("/my-requests")}>
-          My Sent Requests
-        </button>
-
-        <button className="nav-button" onClick={() => navigate("/my-rides")}>
-          My Posted Rides
-        </button>
-
-        <button className="nav-button"   onClick={() => navigate("/profile")}>
-          Profile
-        </button>
-
-        {user && user.profilePictureUrl && (
-          <img
-            src={`https://localhost:7261${user.profilePictureUrl}`}
-            style={avatar}
-            onClick={() => navigate("/profile")}
-          />
-        )}
-      </div>
-    </div>
+    </header>
   );
 }
 
-const navbar = {
-  width: "100%",
-  background: "#1E3A8A",
-  color: "white",
-  padding: "12px 24px",
-  paddingRight: "10%",
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: "10px",
-  boxSizing: "border-box"
+export default Navbar;
+
+
+/* HEADER */
+
+const header = {
+  background: "var(--rf-page)",
+  fontFamily: "var(--rf-font)",
+  color: "var(--rf-text)"
 };
 
-const logo = {
-  fontSize: "22px",
-  fontWeight: "bold",
+const navRow = {
+  boxSizing: "border-box",
+  height: "96px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  flexWrap: "wrap",
+  gap: "16px",
+  padding: "0 56px",
+  borderBottom: "1px solid var(--rf-border)"
+};
+
+
+/* NAV LINKS */
+
+const navLinks = {
+  display: "flex",
+  gap: "4px"
+};
+
+const navPill = {
+  height: "44px",
+  padding: "0 20px",
+  border: "none",
+  borderRadius: "100px",
+  background: "transparent",
+  color: "var(--rf-text)",
+  fontFamily: "inherit",
+  fontSize: "15px",
+  fontWeight: 700,
+  whiteSpace: "nowrap",
+  cursor: "pointer",
+  transition: "background 0.15s ease"
+};
+
+const navPillActive = {
+  background: "var(--rf-brown)",
+  color: "var(--rf-on-inverse)"
+};
+
+
+/* ACTIONS */
+
+const actions = {
+  display: "flex",
+  alignItems: "center",
+  gap: "18px"
+};
+
+const iconButton = {
+  display: "flex",
+  padding: 0,
+  border: "none",
+  borderRadius: 0,
+  background: "none",
+  color: "var(--rf-text)",
   cursor: "pointer"
 };
 
-const menu = {
+const accountButton = {
   display: "flex",
-  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "8px",
+  padding: 0,
+  border: "none",
+  borderRadius: 0,
+  background: "none",
+  cursor: "pointer"
+};
+
+
+/* ACCOUNT MENU */
+
+const menu = {
+  position: "absolute",
+  right: 0,
+  top: "calc(100% + 10px)",
+  zIndex: 20,
+  minWidth: "200px",
+  boxSizing: "border-box",
+  display: "flex",
+  flexDirection: "column",
+  padding: "8px",
+  background: "var(--rf-surface)",
+  border: "1px solid var(--rf-border)",
+  borderRadius: "12px",
+  boxShadow: "0 12px 32px rgba(50, 37, 31, 0.14)"
+};
+
+const menuName = {
+  padding: "8px 12px 10px",
+  borderBottom: "1px solid var(--rf-border)",
+  marginBottom: "6px",
+  fontSize: "13px",
+  fontWeight: 700,
+  color: "var(--rf-text)"
+};
+
+const menuItem = {
+  display: "flex",
+  alignItems: "center",
   gap: "10px",
-  alignItems: "center"
+  width: "100%",
+  padding: "10px 12px",
+  border: "none",
+  borderRadius: "8px",
+  background: "none",
+  color: "var(--rf-text)",
+  fontFamily: "inherit",
+  fontSize: "14px",
+  textAlign: "left",
+  cursor: "pointer"
 };
 
-const avatar = {
-  width: 36,
-  height: 36,
-  borderRadius: "50%",
-  objectFit: "cover",
-  cursor: "pointer",
-  border: "2px solid white"
+
+/* JOURNEY TABS */
+
+const tabs = {
+  boxSizing: "border-box",
+  height: "66px",
+  display: "flex",
+  alignItems: "stretch",
+  gap: "32px",
+  padding: "0 56px",
+  background: "var(--rf-surface)",
+  borderBottom: "1px solid var(--rf-border)"
 };
 
-export default Navbar;
+const tab = {
+  padding: "0",
+  border: "none",
+  borderBottom: "3px solid transparent",
+  borderRadius: 0,
+  background: "none",
+  color: "var(--rf-text-secondary)",
+  fontFamily: "inherit",
+  fontSize: "14px",
+  fontWeight: 700,
+  whiteSpace: "nowrap",
+  cursor: "pointer"
+};
+
+const tabActive = {
+  color: "var(--rf-coral)",
+  borderBottomColor: "var(--rf-coral)"
+};
