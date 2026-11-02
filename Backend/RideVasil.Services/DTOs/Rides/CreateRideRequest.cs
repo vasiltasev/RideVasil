@@ -12,7 +12,7 @@ public class CreateRideRequest
     public int AvailableSeats { get; set; }
     public decimal PricePerSeat { get; set; }
     
-    public string Notes { get; set; }
+    public string? Notes { get; set; }
 
     public string CarMake { get; set; }
 

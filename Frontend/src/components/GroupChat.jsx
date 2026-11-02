@@ -4,6 +4,7 @@ import Avatar from "./ui/Avatar";
 import Button from "./ui/Button";
 import Card from "./ui/Card";
 import TextField from "./ui/TextField";
+import { LIMITS } from "../utils/validation";
 
 const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
@@ -64,6 +65,7 @@ export default function GroupChat({ members = [], messages = [], myId, text, onT
         <TextField
           label="Message"
           placeholder="Write to the group…"
+          maxLength={LIMITS.messageMax}
           value={text || ""}
           onChange={(e) => onTextChange(e.target.value)}
         />

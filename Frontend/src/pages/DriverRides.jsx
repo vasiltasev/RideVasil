@@ -12,6 +12,7 @@ import RouteMap from "../components/ui/RouteMap";
 import StatusBadge from "../components/ui/StatusBadge";
 import TextField from "../components/ui/TextField";
 import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
+import { LIMITS, externalPassengersErrors, firstError, freeSeatsError, rideDetailsErrors } from "../utils/validation";
 import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
 
 const API_HOST = "https://localhost:7261";
@@ -27,6 +28,8 @@ export default function DriverRides() {
   const [error, setError] = useState("");
   const [editingSeats, setEditingSeats] = useState({});
   const [editingRideData, setEditingRideData] = useState({});
+  // per ride: { carMake: "message", ... } from the last "Save ride info"
+  const [rideFieldErrors, setRideFieldErrors] = useState({});
 
   const [me, setMe] = useState(null);
   const [notices, setNotices] = useState({});
@@ -266,6 +269,26 @@ export default function DriverRides() {
 
     const edit = editingRideData[ride.id] || {};
 
+    const values = {
+      carMake: edit.carMake ?? ride.carMake,
+      carModel: edit.carModel ?? ride.carModel,
+      carYear: edit.carYear ?? ride.carYear,
+      licensePlate: edit.licensePlate ?? ride.licensePlate,
+      carColor: edit.carColor ?? ride.carColor,
+      pricePerSeat: edit.pricePerSeat ?? ride.pricePerSeat,
+      notes: edit.notes ?? ride.notes ?? ""
+    };
+    const errors = {
+      ...rideDetailsErrors(values),
+      ...externalPassengersErrors(edit.externalPassengers ?? ride.externalPassengers ?? [])
+    };
+    setRideFieldErrors(prev => ({ ...prev, [ride.id]: errors }));
+
+    if (firstError(errors)) {
+      notify(ride.id, "error", firstError(errors));
+      return;
+    }
+
     try {
 
       await api.put(`/Rides/${ride.id}/driver-update`, {
@@ -374,8 +397,9 @@ export default function DriverRides() {
     const newSeats = Number(editingSeats[rideId]);
 
     // seats still free for new passengers; 0 = full
-    if (editingSeats[rideId] === undefined || editingSeats[rideId] === "" || !Number.isInteger(newSeats) || newSeats < 0) {
-      notify(rideId, "error", "Enter the number of free seats (0 or more).");
+    const seatsProblem = editingSeats[rideId] === undefined ? "Enter the number of free seats." : freeSeatsError(editingSeats[rideId]);
+    if (seatsProblem) {
+      notify(rideId, "error", seatsProblem);
       return;
     }
 
@@ -529,6 +553,8 @@ export default function DriverRides() {
                           icon={Users}
                           type="number"
                           min="0"
+                          max={LIMITS.seatsMax}
+                          step="1"
                           value={editingSeats[ride.id] ?? ride.availableSeats}
                           onChange={(e) => handleSeatChange(ride.id, e.target.value)}
                         />
@@ -597,18 +623,18 @@ export default function DriverRides() {
                   <h2 style={cardTitle}>Vehicle &amp; ride details</h2>
 
                   <div className="rf-field-row" style={row}>
-                    <TextField label="Car make" value={edit.carMake ?? ride.carMake ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carMake", e.target.value)} />
-                    <TextField label="Car model" value={edit.carModel ?? ride.carModel ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carModel", e.target.value)} />
+                    <TextField label="Car make" maxLength={LIMITS.carTextMax} error={rideFieldErrors[ride.id]?.carMake} value={edit.carMake ?? ride.carMake ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carMake", e.target.value)} />
+                    <TextField label="Car model" maxLength={LIMITS.carTextMax} error={rideFieldErrors[ride.id]?.carModel} value={edit.carModel ?? ride.carModel ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carModel", e.target.value)} />
                   </div>
 
                   <div className="rf-field-row" style={row}>
-                    <TextField label="Car year" type="number" value={edit.carYear ?? ride.carYear ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carYear", e.target.value)} />
-                    <TextField label="Car color" value={edit.carColor ?? ride.carColor ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carColor", e.target.value)} />
+                    <TextField label="Car year" type="number" min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} step="1" error={rideFieldErrors[ride.id]?.carYear} value={edit.carYear ?? ride.carYear ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carYear", e.target.value)} />
+                    <TextField label="Car color" maxLength={LIMITS.carColorMax} error={rideFieldErrors[ride.id]?.carColor} value={edit.carColor ?? ride.carColor ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carColor", e.target.value)} />
                   </div>
 
                   <div className="rf-field-row" style={row}>
-                    <TextField label="License plate" value={edit.licensePlate ?? ride.licensePlate ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "licensePlate", e.target.value)} />
-                    <TextField label="Price per seat" type="number" min="1" value={edit.pricePerSeat ?? ride.pricePerSeat ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "pricePerSeat", e.target.value)} />
+                    <TextField label="License plate" maxLength={LIMITS.plateMax} error={rideFieldErrors[ride.id]?.licensePlate} value={edit.licensePlate ?? ride.licensePlate ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "licensePlate", e.target.value)} />
+                    <TextField label="Price per seat" type="number" min="1" max={LIMITS.priceMax} step="1" error={rideFieldErrors[ride.id]?.pricePerSeat} value={edit.pricePerSeat ?? ride.pricePerSeat ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "pricePerSeat", e.target.value)} />
                   </div>
 
                   <label style={notesField}>
@@ -619,8 +645,10 @@ export default function DriverRides() {
                       value={edit.notes ?? ride.notes ?? ""}
                       onChange={(e) => handleRideFieldChange(ride.id, "notes", e.target.value)}
                       rows={3}
+                      maxLength={LIMITS.notesMax}
                       style={textarea}
                     />
+                    {rideFieldErrors[ride.id]?.notes && <span style={{ fontSize: "12px", color: "var(--rf-text-danger)" }}>{rideFieldErrors[ride.id].notes}</span>}
                   </label>
                 </Card>
 
@@ -633,10 +661,10 @@ export default function DriverRides() {
 
                   <p style={helperText}>Manage the people you’re bringing with you.</p>
 
-                  {externals.map(p => (
+                  {externals.map((p, i) => (
                     <div key={p.id} className="rf-field-row" style={{ ...row, alignItems: "flex-end" }}>
-                      <TextField label="First name" value={p.name} onChange={(e) => updateExternalPassenger(ride.id, p.id, "name", e.target.value)} />
-                      <TextField label="Last name" value={p.lastName} onChange={(e) => updateExternalPassenger(ride.id, p.id, "lastName", e.target.value)} />
+                      <TextField label="First name" maxLength={LIMITS.nameMax} error={rideFieldErrors[ride.id]?.[`${i}.name`]} value={p.name} onChange={(e) => updateExternalPassenger(ride.id, p.id, "name", e.target.value)} />
+                      <TextField label="Last name" maxLength={LIMITS.nameMax} error={rideFieldErrors[ride.id]?.[`${i}.lastName`]} value={p.lastName} onChange={(e) => updateExternalPassenger(ride.id, p.id, "lastName", e.target.value)} />
                       <button type="button" className="rf-link" onClick={() => removeExternalPassenger(ride.id, p.id)} style={removeButton}>
                         Remove
                       </button>
@@ -644,7 +672,7 @@ export default function DriverRides() {
                   ))}
 
                   <div style={actionRow}>
-                    <Button variant="secondary" icon={Plus} onClick={() => addExternalPassenger(ride.id)}>
+                    <Button variant="secondary" icon={Plus} disabled={externals.length >= LIMITS.externalPassengersMax} onClick={() => addExternalPassenger(ride.id)}>
                       Add passenger
                     </Button>
                     <Button icon={Check} onClick={() => saveDriverUpdate(ride)}>

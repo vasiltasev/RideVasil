@@ -2,6 +2,7 @@
 using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Messages;
 using RideVasil.Services.Exceptions;
+using RideVasil.Services.Helpers;
 using RideVasil.Services.Interfaces;
 
 public class RideMessageService : IRideMessageService
@@ -84,8 +85,7 @@ public class RideMessageService : IRideMessageService
 
     public async Task<MessageResponse> SendMessage(Guid rideId, Guid userId, string text)
     {
-        if (string.IsNullOrWhiteSpace(text))
-            throw new BadRequestException("Message cannot be empty");
+        text = InputRules.RequiredText(text, InputRules.MessageMax, "Message");
 
         var ride = await _rideRepository.GetByIdAsync(rideId);
 

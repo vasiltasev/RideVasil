@@ -8,6 +8,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StarRating from "../components/ui/StarRating";
 import StatusBadge from "../components/ui/StatusBadge";
+import { LIMITS } from "../utils/validation";
 
 const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
@@ -245,8 +246,12 @@ function RatePastRides() {
                             value={comments[key] || ""}
                             onChange={(e) => setComments(prev => ({ ...prev, [key]: e.target.value }))}
                             rows={3}
+                            maxLength={LIMITS.ratingCommentMax}
                             style={textarea}
                           />
+                          <span style={{ alignSelf: "flex-end", fontSize: "12px", color: "var(--rf-text-secondary)" }}>
+                            {(comments[key] || "").length}/{LIMITS.ratingCommentMax}
+                          </span>
                         </label>
 
                         {errors[key] && <div role="alert" style={errorBox}>{errors[key]}</div>}

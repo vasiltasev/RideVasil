@@ -9,6 +9,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StarRating from "../components/ui/StarRating";
 import TextField from "../components/ui/TextField";
+import { LIMITS, passwordError } from "../utils/validation";
 import BlockedUsersCard from "../components/BlockedUsersCard";
 import DeleteAccountCard from "../components/DeleteAccountCard";
 
@@ -54,6 +55,16 @@ export default function UserProfile() {
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setPasswordMessage(null);
+
+    const problem = !passwordForm.currentPassword
+      ? "Enter your current password"
+      : passwordError(passwordForm.newPassword, "New password") ||
+        (passwordForm.newPassword === passwordForm.currentPassword ? "The new password must be different from the current one" : "");
+    if (problem) {
+      setPasswordMessage({ type: "error", text: problem });
+      return;
+    }
+
     setSavingPassword(true);
 
     try {
@@ -222,7 +233,7 @@ export default function UserProfile() {
                   <p style={helperText}>Enter your current password, then choose a new one.</p>
                 </div>
 
-                <form onSubmit={handleChangePassword} style={passwordForm_}>
+                <form onSubmit={handleChangePassword} style={passwordForm_} noValidate>
                   <TextField
                     label="Current password"
                     icon={Lock}
@@ -238,7 +249,8 @@ export default function UserProfile() {
                     icon={Lock}
                     type="password"
                     name="newPassword"
-                    placeholder="Enter new password"
+                    maxLength={LIMITS.passwordMax}
+                    placeholder="8+ characters, a letter and a number"
                     value={passwordForm.newPassword}
                     onChange={handlePasswordChange}
                     required

@@ -23,6 +23,7 @@ namespace RideVasil.Services.Implementations
         private readonly IRideAlertService _rideAlertService;
         private readonly IWaitlistService _waitlistService;
         private readonly IWaitlistRepository _waitlistRepository;
+        private readonly ICityRepository _cityRepository;
 
 
         public RideService(
@@ -35,8 +36,10 @@ namespace RideVasil.Services.Implementations
             INotificationService notificationService,
             IRideAlertService rideAlertService,
             IWaitlistService waitlistService,
-            IWaitlistRepository waitlistRepository)
+            IWaitlistRepository waitlistRepository,
+            ICityRepository cityRepository)
         {
+            _cityRepository = cityRepository;
             _rideAlertService = rideAlertService;
             _waitlistService = waitlistService;
             _waitlistRepository = waitlistRepository;
@@ -51,17 +54,27 @@ namespace RideVasil.Services.Implementations
 
         public async Task<Guid> CreateAsync(CreateRideRequest request, Guid driverId)
         {
+            if (await _cityRepository.GetByIdAsync(request.FromCityId) == null || await _cityRepository.GetByIdAsync(request.ToCityId) == null)
+                throw new BadRequestException("Please choose both cities from the list");
+
             if (request.FromCityId == request.ToCityId)
                 throw new BadRequestException("From and To cities must be different");
 
-            if (request.DepartureTime <= DateTime.UtcNow)
-                throw new BadRequestException("Departure time must be in the future");
+            var departure = InputRules.Departure(request.DepartureTime);
+            InputRules.Seats(request.AvailableSeats);
+            var price = InputRules.Price(request.PricePerSeat);
+            var notes = InputRules.OptionalText(request.Notes, InputRules.NotesMax, "Notes");
+            var carMake = InputRules.CarText(request.CarMake, "Car make");
+            var carModel = InputRules.CarText(request.CarModel, "Car model");
+            var carYear = InputRules.CarYear(request.CarYear);
+            var plate = InputRules.LicensePlate(request.LicensePlate);
+            var carColor = InputRules.CarText(request.CarColor, "Car color", InputRules.CarColorMax);
 
-            if (request.AvailableSeats <= 0)
-                throw new BadRequestException("Available seats must be greater than 0");
-
-            if (request.PricePerSeat <= 0)
-                throw new BadRequestException("Price per seat must be greater than 0");
+            var offline = request.ExternalPassengers ?? new List<ExternalPassengerCreateDto>();
+            InputRules.ExternalPassengerCount(offline.Count);
+            var offlineNames = offline
+                .Select(p => (Name: InputRules.Name(p.Name, "Passenger first name"), LastName: InputRules.Name(p.LastName, "Passenger last name")))
+                .ToList();
 
             var ride = new Ride
             {
@@ -69,24 +82,24 @@ namespace RideVasil.Services.Implementations
                 DriverId = driverId,
                 FromCityId = request.FromCityId,
                 ToCityId = request.ToCityId,
-                DepartureTime = request.DepartureTime,
+                DepartureTime = departure,
                 AvailableSeats = request.AvailableSeats,
-                PricePerSeat = request.PricePerSeat,
-                Notes = request.Notes,
+                PricePerSeat = price,
+                Notes = notes,
                 Status = RideStatus.Created,
 
-                CarMake = request.CarMake,
-                CarModel = request.CarModel,
-                CarYear = request.CarYear,
-                LicensePlate = request.LicensePlate,
-                CarColor = request.CarColor,
+                CarMake = carMake,
+                CarModel = carModel,
+                CarYear = carYear,
+                LicensePlate = plate,
+                CarColor = carColor,
                 ExternalPassengers = new List<ExternalPassenger>(),
 
             };
 
-            if (request.ExternalPassengers != null && request.ExternalPassengers.Any())
+            if (offlineNames.Any())
             {
-                foreach (var p in request.ExternalPassengers)
+                foreach (var p in offlineNames)
                 {
                     var ext = new ExternalPassenger
                     {
@@ -141,8 +154,7 @@ namespace RideVasil.Services.Implementations
 
             // AvailableSeats = seats still free for new passengers (accepting a request takes one,
             // a passenger leaving gives one back). 0 means the ride is full.
-            if (newSeats < 0)
-                throw new BadRequestException("Seats can't be negative");
+            InputRules.FreeSeats(newSeats);
 
             var seatsBefore = ride.AvailableSeats;
 
@@ -298,16 +310,21 @@ namespace RideVasil.Services.Implementations
             if (ride.Status == RideStatus.Completed || ride.Status == RideStatus.Cancelled)
                 throw new BadRequestException("Cannot edit this ride");
 
-            if (request.PricePerSeat <= 0)
-                throw new BadRequestException("Price per seat must be greater than 0");
+            ride.PricePerSeat = InputRules.Price(request.PricePerSeat);
+            ride.CarMake = InputRules.CarText(request.CarMake, "Car make");
+            ride.CarModel = InputRules.CarText(request.CarModel, "Car model");
+            ride.CarYear = InputRules.CarYear(request.CarYear);
+            ride.LicensePlate = InputRules.LicensePlate(request.LicensePlate);
+            ride.CarColor = InputRules.CarText(request.CarColor, "Car color", InputRules.CarColorMax);
+            ride.Notes = InputRules.OptionalText(request.Notes, InputRules.NotesMax, "Notes");
 
-            ride.CarMake = request.CarMake;
-            ride.CarModel = request.CarModel;
-            ride.CarYear = request.CarYear;
-            ride.LicensePlate = request.LicensePlate;
-            ride.CarColor = request.CarColor;
-            ride.PricePerSeat = request.PricePerSeat;
-            ride.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes;
+            request.ExternalPassengers ??= new List<UpdateExternalPassengerDto>();
+            InputRules.ExternalPassengerCount(request.ExternalPassengers.Count);
+            foreach (var p in request.ExternalPassengers)
+            {
+                p.Name = InputRules.Name(p.Name, "Passenger first name");
+                p.LastName = InputRules.Name(p.LastName, "Passenger last name");
+            }
 
 
             var existingPassengers = await _externalPassengerRepository.GetByRideIdAsync(rideId);
@@ -353,6 +370,12 @@ namespace RideVasil.Services.Implementations
 
             if (request.PageSize <= 0 || request.PageSize > 50)
                 request.PageSize = 10;
+
+            if (request.FromCityId <= 0 || request.ToCityId <= 0)
+                throw new BadRequestException("Please choose both cities from the list");
+
+            if (request.DriverGender.HasValue && !Enum.IsDefined(typeof(RideVasil.Domain.Enums.Gender), request.DriverGender.Value))
+                throw new BadRequestException("Unknown driver gender");
 
             if (request.MinSeats.HasValue && request.MinSeats < 1)
                 throw new BadRequestException("Minimum seats must be at least 1");

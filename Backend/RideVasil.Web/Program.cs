@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -25,7 +26,39 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 // Services
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // a missing field or a value of the wrong type (e.g. letters in a number): answer with the
+        // same { statusCode, message } shape as ExceptionMiddleware, so the frontend can show it
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            // the field itself ("$.carYear") comes before the side effect on the whole body ("request")
+            var (key, entry) = context.ModelState
+                .Where(e => e.Value?.Errors.Count > 0)
+                .OrderBy(e => e.Key.StartsWith("$.") ? 0 : e.Key.StartsWith("$") ? 1 : 2)
+                .First();
+            var missing = entry!.Errors.Any(e => e.ErrorMessage.Contains("required", StringComparison.OrdinalIgnoreCase));
+            var field = FieldLabel(key);
+
+            return new BadRequestObjectResult(new
+            {
+                statusCode = 400,
+                message = missing ? $"{field} is required" : $"{field} has an invalid value"
+            });
+        };
+    });
+
+// "$.externalPassengers[0].lastName" -> "Last name"; an empty key means the whole request body
+static string FieldLabel(string key)
+{
+    var last = key.Split('.').Last();
+    last = System.Text.RegularExpressions.Regex.Replace(last, @"\[\d+\]", "");
+    if (string.IsNullOrWhiteSpace(last) || last == "$" || last.Equals("request", StringComparison.OrdinalIgnoreCase))
+        return "Request body";
+    var words = System.Text.RegularExpressions.Regex.Replace(last, "(?<=[a-z0-9])([A-Z])", " $1").ToLowerInvariant();
+    return char.ToUpperInvariant(words[0]) + words[1..];
+}
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>

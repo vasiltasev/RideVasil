@@ -5,6 +5,9 @@ import api from "../api/axios";
 import AuthWelcomePanel from "../components/AuthWelcomePanel";
 import Button from "../components/ui/Button";
 import TextField from "../components/ui/TextField";
+import { LIMITS, birthDateError, birthDateLimits, emailError, firstError, nameError, passwordError, phoneError } from "../utils/validation";
+
+const birthLimits = birthDateLimits();
 
 function Register() {
   const navigate = useNavigate();
@@ -20,6 +23,7 @@ function Register() {
   });
 
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
 
   const handleChange = (e) => {
@@ -27,11 +31,29 @@ function Register() {
       ...form,
       [e.target.name]: e.target.value
     });
+    // the message under a field goes away once it is edited
+    setFieldErrors(prev => ({ ...prev, [e.target.name]: "" }));
   };
 
   const handleRegister = async (e) => {
     e.preventDefault();
     setError("");
+
+    const errors = {
+      name: nameError(form.name, "First name"),
+      lastName: nameError(form.lastName, "Last name"),
+      email: emailError(form.email),
+      password: passwordError(form.password),
+      phone: phoneError(form.phone),
+      gender: form.gender === "" ? "Please choose a gender" : "",
+      dateOfBirth: birthDateError(form.dateOfBirth)
+    };
+    setFieldErrors(errors);
+
+    if (firstError(errors)) {
+      setError("Please fix the highlighted fields.");
+      return;
+    }
 
     try {
       await api.post("/users/register", {
@@ -69,7 +91,7 @@ function Register() {
           </button>
         </div>
 
-        <form onSubmit={handleRegister} style={registerForm}>
+        <form onSubmit={handleRegister} style={registerForm} noValidate>
 
           <div>
             <div style={overline}>JOIN RIDE FIXER</div>
@@ -85,6 +107,8 @@ function Register() {
                 icon={User}
                 type="text"
                 name="name"
+                maxLength={LIMITS.nameMax}
+                error={fieldErrors.name}
                 placeholder="Your first name"
                 value={form.name}
                 onChange={handleChange}
@@ -96,6 +120,8 @@ function Register() {
                 icon={User}
                 type="text"
                 name="lastName"
+                maxLength={LIMITS.nameMax}
+                error={fieldErrors.lastName}
                 placeholder="Your last name"
                 value={form.lastName}
                 onChange={handleChange}
@@ -108,6 +134,8 @@ function Register() {
               icon={Mail}
               type="email"
               name="email"
+              maxLength={LIMITS.emailMax}
+              error={fieldErrors.email}
               placeholder="you@example.com"
               value={form.email}
               onChange={handleChange}
@@ -118,7 +146,9 @@ function Register() {
               label="Password"
               type={showPassword ? "text" : "password"}
               name="password"
-              placeholder="Create a password"
+              maxLength={LIMITS.passwordMax}
+              error={fieldErrors.password}
+              placeholder="8+ characters, a letter and a number"
               value={form.password}
               onChange={handleChange}
               required
@@ -142,6 +172,8 @@ function Register() {
               icon={Phone}
               type="text"
               name="phone"
+              maxLength={LIMITS.phoneMax}
+              error={fieldErrors.phone}
               placeholder="+389 7X XXX XXX"
               value={form.phone}
               onChange={handleChange}
@@ -153,6 +185,7 @@ function Register() {
                 as="select"
                 label="Gender"
                 name="gender"
+                error={fieldErrors.gender}
                 value={form.gender}
                 onChange={handleChange}
                 required
@@ -166,6 +199,9 @@ function Register() {
                 label="Date of birth"
                 type="date"
                 name="dateOfBirth"
+                min={birthLimits.min}
+                max={birthLimits.max}
+                error={fieldErrors.dateOfBirth}
                 value={form.dateOfBirth}
                 onChange={handleChange}
                 required

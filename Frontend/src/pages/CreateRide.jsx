@@ -8,6 +8,9 @@ import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
 import RouteMap from "../components/ui/RouteMap";
 import TextField from "../components/ui/TextField";
+import { LIMITS, departureDateLimits, departureError, externalPassengersErrors, firstError, rideDetailsErrors, seatsError } from "../utils/validation";
+
+const dateLimits = departureDateLimits();
 
 const CreateRide = () => {
   const navigate = useNavigate();
@@ -37,6 +40,7 @@ const CreateRide = () => {
   const [toSuggestions, setToSuggestions] = useState([]);
 
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
@@ -44,6 +48,7 @@ const CreateRide = () => {
       ...form,
       [e.target.name]: e.target.value
     });
+    setFieldErrors(prev => ({ ...prev, [e.target.name]: "" }));
   };
 
   const addExternalPassenger = () => {
@@ -106,8 +111,19 @@ const CreateRide = () => {
     e.preventDefault();
     setError("");
 
-    if (!form.fromCityId || !form.toCityId) {
-      setError("Please select both cities from the suggestions list.");
+    const errors = {
+      city: !form.fromCityId || !form.toCityId
+        ? "Please select both cities from the suggestions list."
+        : form.fromCityId === form.toCityId ? "From and To cities must be different" : "",
+      departureDate: departureError(form.departureDate, form.departureClock),
+      availableSeats: seatsError(form.availableSeats),
+      ...rideDetailsErrors(form),
+      ...externalPassengersErrors(externalPassengers)
+    };
+    setFieldErrors(errors);
+
+    if (firstError(errors)) {
+      setError(firstError(errors));
       return;
     }
 
@@ -176,7 +192,7 @@ const CreateRide = () => {
 
           {/* FORM */}
 
-          <form onSubmit={handleSubmit} style={formColumn}>
+          <form onSubmit={handleSubmit} style={formColumn} noValidate>
 
             <Card>
               <div style={cardHeading}>
@@ -207,19 +223,20 @@ const CreateRide = () => {
                     onChange={handleToCityChange}
                     autoComplete="off"
                     required
+                    error={fieldErrors.city}
                   />
                   {cityDropdown(toSuggestions, selectToCity)}
                 </div>
               </div>
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Departure date" type="date" name="departureDate" value={form.departureDate} onChange={handleChange} required />
+                <TextField label="Departure date" type="date" name="departureDate" min={dateLimits.min} max={dateLimits.max} value={form.departureDate} onChange={handleChange} required error={fieldErrors.departureDate} />
                 <TextField label="Departure time" type="time" name="departureClock" value={form.departureClock} onChange={handleChange} required />
               </div>
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Available seats" icon={Users} type="number" min="1" name="availableSeats" placeholder="Number of seats to offer" value={form.availableSeats} onChange={handleChange} required />
-                <TextField label="Price per seat" type="number" min="1" name="pricePerSeat" placeholder="Enter price" value={form.pricePerSeat} onChange={handleChange} required />
+                <TextField label="Available seats" icon={Users} type="number" min="1" max={LIMITS.seatsMax} step="1" name="availableSeats" placeholder="1-8 seats" value={form.availableSeats} onChange={handleChange} required error={fieldErrors.availableSeats} />
+                <TextField label="Price per seat" type="number" min="1" max={LIMITS.priceMax} step="1" name="pricePerSeat" placeholder="MKD, up to 5000" value={form.pricePerSeat} onChange={handleChange} required error={fieldErrors.pricePerSeat} />
               </div>
 
               <label style={notesField}>
@@ -231,8 +248,10 @@ const CreateRide = () => {
                   value={form.notes}
                   onChange={handleChange}
                   rows={3}
+                  maxLength={LIMITS.notesMax}
                   style={textarea}
                 />
+                <span style={{ alignSelf: "flex-end", fontSize: "12px", color: "var(--rf-text-secondary)" }}>{form.notes.length}/{LIMITS.notesMax}</span>
               </label>
             </Card>
 
@@ -243,16 +262,16 @@ const CreateRide = () => {
               </div>
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Car make" name="carMake" placeholder="e.g. Volkswagen" value={form.carMake} onChange={handleChange} required />
-                <TextField label="Car model" name="carModel" placeholder="e.g. Golf" value={form.carModel} onChange={handleChange} required />
+                <TextField label="Car make" name="carMake" maxLength={LIMITS.carTextMax} placeholder="e.g. Volkswagen" value={form.carMake} onChange={handleChange} required error={fieldErrors.carMake} />
+                <TextField label="Car model" name="carModel" maxLength={LIMITS.carTextMax} placeholder="e.g. Golf" value={form.carModel} onChange={handleChange} required error={fieldErrors.carModel} />
               </div>
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Car year" type="number" name="carYear" placeholder="YYYY" value={form.carYear} onChange={handleChange} required />
-                <TextField label="Car color" name="carColor" placeholder="Enter color" value={form.carColor} onChange={handleChange} required />
+                <TextField label="Car year" type="number" min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} step="1" name="carYear" placeholder="YYYY" value={form.carYear} onChange={handleChange} required error={fieldErrors.carYear} />
+                <TextField label="Car color" name="carColor" maxLength={LIMITS.carColorMax} placeholder="Enter color" value={form.carColor} onChange={handleChange} required error={fieldErrors.carColor} />
               </div>
 
-              <TextField label="License plate" icon={CarFront} name="licensePlate" placeholder="Enter license plate" value={form.licensePlate} onChange={handleChange} required />
+              <TextField label="License plate" icon={CarFront} name="licensePlate" maxLength={LIMITS.plateMax} placeholder="e.g. SK 1234 AB" value={form.licensePlate} onChange={handleChange} required error={fieldErrors.licensePlate} />
             </Card>
 
             <Card>
@@ -271,6 +290,8 @@ const CreateRide = () => {
                     value={p.name}
                     onChange={(e) => updateExternalPassenger(index, "name", e.target.value)}
                     required
+                    maxLength={LIMITS.nameMax}
+                    error={fieldErrors[`${index}.name`]}
                   />
                   <TextField
                     label="Last name"
@@ -278,6 +299,8 @@ const CreateRide = () => {
                     value={p.lastName}
                     onChange={(e) => updateExternalPassenger(index, "lastName", e.target.value)}
                     required
+                    maxLength={LIMITS.nameMax}
+                    error={fieldErrors[`${index}.lastName`]}
                   />
                   <button
                     type="button"
@@ -290,7 +313,7 @@ const CreateRide = () => {
                 </div>
               ))}
 
-              <Button variant="secondary" icon={Plus} onClick={addExternalPassenger} style={{ alignSelf: "flex-start" }}>
+              <Button variant="secondary" icon={Plus} onClick={addExternalPassenger} disabled={externalPassengers.length >= LIMITS.externalPassengersMax} style={{ alignSelf: "flex-start" }}>
                 Add passenger
               </Button>
             </Card>

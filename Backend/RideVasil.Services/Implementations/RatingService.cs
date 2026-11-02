@@ -4,6 +4,7 @@ using RideVasil.Repositories.Implemetations;
 using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Ratings;
 using RideVasil.Services.Exceptions;
+using RideVasil.Services.Helpers;
 using RideVasil.Services.Interfaces;
 
 namespace RideVasil.Services.Implementations;
@@ -31,6 +32,8 @@ public class RatingService : IRatingService
     {
         if (request.Score < 1 || request.Score > 5)
             throw new BadRequestException("Score must be between 1 and 5");
+
+        request.Comment = InputRules.OptionalText(request.Comment, InputRules.RatingCommentMax, "Comment");
 
         var ride = await _rideRepository.GetByIdAsync(request.RideId);
 

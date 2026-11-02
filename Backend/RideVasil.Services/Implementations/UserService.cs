@@ -9,6 +9,7 @@ using RideVasil.Repositories.Implementations;
 using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Users;
 using RideVasil.Services.Exceptions;
+using RideVasil.Services.Helpers;
 using RideVasil.Services.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -80,7 +81,17 @@ namespace RideVasil.Services.Implementations
 
         public async Task RegisterAsync(UserRegisterRequest request)
         {
-            var existingUser = await _userRepository.GetByEmailAsync(request.Email);
+            var name = InputRules.Name(request.Name, "First name");
+            var lastName = InputRules.Name(request.LastName, "Last name");
+            var email = InputRules.Email(request.Email);
+            InputRules.Password(request.Password);
+            var phone = InputRules.Phone(request.Phone);
+            var dateOfBirth = InputRules.DateOfBirth(request.DateOfBirth);
+
+            if (!Enum.IsDefined(request.Gender))
+                throw new BadRequestException("Please choose a gender");
+
+            var existingUser = await _userRepository.GetByEmailAsync(email);
 
             if (existingUser != null)
                 throw new BadRequestException("User already exists");
@@ -88,13 +99,13 @@ namespace RideVasil.Services.Implementations
             var user = new User
             {
                 Id = Guid.NewGuid(),
-                Name = request.Name,
-                LastName = request.LastName,
-                Email = request.Email.Trim(),
-                Phone = request.Phone,
+                Name = name,
+                LastName = lastName,
+                Email = email,
+                Phone = phone,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
                 Gender = request.Gender,
-                DateOfBirth = DateTime.SpecifyKind(request.DateOfBirth, DateTimeKind.Utc),
+                DateOfBirth = dateOfBirth,
             };
 
             try
@@ -105,7 +116,7 @@ namespace RideVasil.Services.Implementations
             {
                 // two sign-ups with the same email at the same moment: the unique index
                 // (IX_Users_Email_Lower) blocks the second one
-                if (await _userRepository.GetByEmailAsync(request.Email) != null)
+                if (await _userRepository.GetByEmailAsync(email) != null)
                     throw new BadRequestException("User already exists");
 
                 throw;
@@ -116,6 +127,10 @@ namespace RideVasil.Services.Implementations
         // Login function
         public async Task<LoginResponse?> LoginAsync(UserLoginRequest request)
         {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password) ||
+            request.Email.Length > InputRules.EmailMax || request.Password.Length > InputRules.PasswordMax)
+            return null;
+
         var user = await _userRepository.GetByEmailAsync(request.Email);
 
         // closed accounts can't log in (their email and password were replaced anyway)
@@ -269,8 +284,13 @@ namespace RideVasil.Services.Implementations
             if (user == null)
                 throw new NotFoundException("User not found");
 
-            if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
+            if (string.IsNullOrEmpty(request.CurrentPassword) || !BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
                 throw new BadRequestException("Current password is incorrect");
+
+            InputRules.Password(request.NewPassword, "New password");
+
+            if (request.NewPassword == request.CurrentPassword)
+                throw new BadRequestException("The new password must be different from the current one");
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
 
