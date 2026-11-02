@@ -31,6 +31,12 @@ public class RideResponse
 
     public RideRequestStatus? MyRequestStatus { get; set; }
 
+    // search: my place in line on this full ride (null = not on its waiting list)
+    public int? WaitlistPosition { get; set; }
+
+    // driver's own rides: how many people are on the waiting list
+    public int WaitlistCount { get; set; }
+
     public List<PassengerDto> Passengers { get; set; }
 
     public string CarMake { get; set; }

@@ -38,6 +38,7 @@ namespace RideVasil.Services.Implementations
         private readonly IRefreshTokenRepository _refreshTokenRepository;
         private readonly INotificationService _notificationService;
         private readonly IAccountClosureService _accountClosureService;
+        private readonly IWaitlistService _waitlistService;
 
         public AdminService(
             IAdminRepository adminRepository,
@@ -46,9 +47,11 @@ namespace RideVasil.Services.Implementations
             IRideRequestRepository rideRequestRepository,
             IRefreshTokenRepository refreshTokenRepository,
             INotificationService notificationService,
-            IAccountClosureService accountClosureService)
+            IAccountClosureService accountClosureService,
+            IWaitlistService waitlistService)
         {
             _accountClosureService = accountClosureService;
+            _waitlistService = waitlistService;
             _adminRepository = adminRepository;
             _userRepository = userRepository;
             _rideRepository = rideRepository;
@@ -362,6 +365,8 @@ namespace RideVasil.Services.Implementations
             await _notificationService.NotifyAsync(passengers, NotificationTypes.RideCancelled, message, "/", ride.Id);
             await _notificationService.NotifyAsync(new[] { ride.DriverId }, NotificationTypes.RideCancelled, message, "/my-rides", ride.Id);
 
+            await _waitlistService.NotifyRideCancelledAsync(ride);
+
             await AuditAsync(adminId, AdminActions.CancelRide, "Ride", rideId, $"{route}, driver {FullName(ride.Driver)}{ReasonSuffix(reason)}");
         }
 
@@ -381,6 +386,9 @@ namespace RideVasil.Services.Implementations
                 // no rideId: these notifications must survive the ride being deleted
                 await _notificationService.NotifyAsync(passengers, NotificationTypes.RideCancelled,
                     $"The ride {route} was removed by Ride Fixer support.{UserReason(reason)}", "/", null);
+
+                // people on its waiting list too (their entries are deleted with the ride)
+                await _waitlistService.NotifyRideCancelledAsync(ride, rideDeleted: true);
             }
 
             await _adminRepository.DeleteRideAsync(rideId);
@@ -414,6 +422,9 @@ namespace RideVasil.Services.Implementations
             {
                 await _notificationService.NotifyAsync(new[] { ride.DriverId }, NotificationTypes.PassengerLeft,
                     $"Ride Fixer support removed {FullName(passenger)} from your ride {route}", "/my-rides", rideId);
+
+                // their seat is free again
+                await _waitlistService.NotifySeatFreedAsync(rideId);
             }
 
             await AuditAsync(adminId, AdminActions.RemovePassenger, "Ride", rideId,

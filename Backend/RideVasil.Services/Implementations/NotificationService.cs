@@ -22,6 +22,9 @@ namespace RideVasil.Services.Implementations
         public const string RideReminder = "RideReminder";
         public const string Announcement = "Announcement";
         public const string ReportReviewed = "ReportReviewed";
+        public const string RideAlert = "RideAlert";
+        public const string WaitlistSeatOpen = "WaitlistSeatOpen";
+        public const string WaitlistRideCancelled = "WaitlistRideCancelled";
     }
 
     public class NotificationService : INotificationService

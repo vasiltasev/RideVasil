@@ -18,6 +18,8 @@ import UserReviews from "./pages/UserReviews";
 import UpcomingRides from "./pages/UpcomingRides";
 
 import PastRides from "./pages/PastRides";
+import RideAlerts from "./pages/RideAlerts";
+import WaitingLists from "./pages/WaitingLists";
 
 import AdminRoute from "./components/admin/AdminRoute";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -130,6 +132,24 @@ function App() {
           element={
             <ProtectedRoute>
               <RatePastRides />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/ride-alerts"
+          element={
+            <ProtectedRoute>
+              <RideAlerts />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/waiting-lists"
+          element={
+            <ProtectedRoute>
+              <WaitingLists />
             </ProtectedRoute>
           }
         />

@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, ArrowRight, ArrowUpRight, CircleDot, MapPin, Search, ShieldCheck, Star } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, CircleDot, Hourglass, MapPin, Search, ShieldCheck, Star } from "lucide-react";
 import Navbar from "../components/Navbar";
 import api from "../api/axios";
 import Avatar from "../components/ui/Avatar";
@@ -8,6 +8,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
 import TextField from "../components/ui/TextField";
+import RideAlertPrompt from "../components/RideAlertPrompt";
 
 const API_HOST = "https://localhost:7261";
 
@@ -23,16 +24,20 @@ function Home() {
 
   const navigate = useNavigate();
 
-  const [fromCity, setFromCity] = useState("");
-  const [toCity, setToCity] = useState("");
+  // a link like /?from=1&fromName=Skopje&to=2&toName=Ohrid&date=2026-11-14 (from a ride alert) fills in the search
+  const [searchParams] = useSearchParams();
+  const linkedSearch = searchParams.get("from") && searchParams.get("to");
 
-  const [fromCityId, setFromCityId] = useState(null);
-  const [toCityId, setToCityId] = useState(null);
+  const [fromCity, setFromCity] = useState(() => (linkedSearch ? searchParams.get("fromName") || "" : ""));
+  const [toCity, setToCity] = useState(() => (linkedSearch ? searchParams.get("toName") || "" : ""));
+
+  const [fromCityId, setFromCityId] = useState(() => (linkedSearch ? Number(searchParams.get("from")) || null : null));
+  const [toCityId, setToCityId] = useState(() => (linkedSearch ? Number(searchParams.get("to")) || null : null));
 
   const [fromSuggestions, setFromSuggestions] = useState([]);
   const [toSuggestions, setToSuggestions] = useState([]);
 
-  const [departureDate, setDepartureDate] = useState("");
+  const [departureDate, setDepartureDate] = useState(() => (linkedSearch ? searchParams.get("date") || "" : ""));
 
   const [driverGender, setDriverGender] = useState("");
   const [sort, setSort] = useState("");
@@ -48,6 +53,15 @@ function Home() {
   const [rideErrors, setRideErrors] = useState({});
 
   const [page, setPage] = useState(1);
+
+  // the route of the last successful search (for "Notify me about new rides")
+  const [lastSearch, setLastSearch] = useState(null);
+
+  // opened from a link with a route: search right away (once; the page remounts for a new link)
+  useEffect(() => {
+    if (linkedSearch && fromCityId && toCityId) performSearch(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const searchCities = async (query, setSuggestions) => {
 
@@ -160,6 +174,7 @@ function Home() {
       setRides(res.data || []);
       setPage(targetPage);
       setHasSearched(true);
+      setLastSearch({ fromCityId, toCityId, fromName: fromCity, toName: toCity, date: departureDate });
       setRideErrors({});
 
     } catch (err) {
@@ -229,6 +244,24 @@ function Home() {
 
       setRideError(rideId, "Failed to leave ride");
 
+    }
+  };
+
+  const handleJoinWaitlist = async (rideId) => {
+    try {
+      await api.post(`/rides/${rideId}/waitlist`);
+      performSearch(page);
+    } catch (err) {
+      setRideError(rideId, err.response?.data?.message || "Could not join the waiting list");
+    }
+  };
+
+  const handleLeaveWaitlist = async (rideId) => {
+    try {
+      await api.delete(`/rides/${rideId}/waitlist`);
+      performSearch(page);
+    } catch {
+      setRideError(rideId, "Could not leave the waiting list");
     }
   };
 
@@ -432,6 +465,10 @@ function Home() {
               </Card>
             )}
 
+            {!loading && hasSearched && rides.length === 0 && lastSearch && (
+              <RideAlertPrompt key={JSON.stringify(lastSearch)} search={lastSearch} />
+            )}
+
             {!loading && rides.length > 0 && (
 
               <>
@@ -441,6 +478,8 @@ function Home() {
                   </span>
                   <span style={mutedSmall}>Sorted by {sortLabel?.toLowerCase()}</span>
                 </div>
+
+                {lastSearch && <RideAlertPrompt key={JSON.stringify(lastSearch)} search={lastSearch} />}
 
                 {rides.map(ride => {
 
@@ -556,7 +595,21 @@ function Home() {
                       </div>
 
                       <div style={rideBottom}>
-                        {request == null ? (
+                        {request == null && ride.waitlistPosition != null && ride.availableSeats <= 0 ? (
+                          <>
+                            <StatusBadge tone="accent">On the waiting list · #{ride.waitlistPosition} in line</StatusBadge>
+                            <Button variant="secondary" onClick={() => handleLeaveWaitlist(ride.id)}>
+                              Leave waiting list
+                            </Button>
+                          </>
+                        ) : request == null && ride.availableSeats <= 0 ? (
+                          <>
+                            <span style={mutedSmall}>This ride is full. Join the waiting list and we’ll tell you when a seat opens up.</span>
+                            <Button variant="secondary" icon={Hourglass} onClick={() => handleJoinWaitlist(ride.id)}>
+                              Join waiting list
+                            </Button>
+                          </>
+                        ) : request == null ? (
                           <>
                             <span style={mutedSmall}>Send a request. The driver confirms your seat.</span>
                             <Button icon={ArrowUpRight} onClick={() => handleRequestSeat(ride.id)}>
@@ -617,7 +670,11 @@ function Home() {
   );
 }
 
-export default Home;
+// remount when the link changes, e.g. clicking a ride alert while already on this page
+export default function HomePage() {
+  const { search } = useLocation();
+  return <Home key={search} />;
+}
 
 
 /* PAGE */

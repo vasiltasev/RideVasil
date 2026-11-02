@@ -19,7 +19,9 @@ const JOURNEY_TABS = [
   { label: "Upcoming rides", to: "/upcoming-rides" },
   { label: "Past rides", to: "/past-rides" },
   { label: "Rate rides", to: "/rate-rides" },
-  { label: "Sent requests", to: "/my-requests" }
+  { label: "Sent requests", to: "/my-requests" },
+  { label: "Waiting lists", to: "/waiting-lists" },
+  { label: "Ride alerts", to: "/ride-alerts" }
 ];
 
 // which top-level section the current URL belongs to (null = none, e.g. profile)

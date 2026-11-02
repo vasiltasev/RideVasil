@@ -95,7 +95,7 @@ namespace RideVasil.Repositories.Interfaces
 
         Task<bool> DeleteRatingAsync(Guid ratingId);
 
-        // personal data of a closed account: notifications, refresh tokens, chat read markers, blocks
+        // personal data of a closed account: notifications, refresh tokens, chat read markers, blocks, ride alerts, waiting lists
         Task DeletePersonalDataAsync(Guid userId);
 
         Task AddAuditAsync(AdminAuditLog log);

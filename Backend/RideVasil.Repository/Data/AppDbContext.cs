@@ -35,6 +35,10 @@ namespace RideVasil.Repositories.Data
 
         public DbSet<UserBlock> UserBlocks { get; set; }
 
+        public DbSet<RideAlert> RideAlerts { get; set; }
+
+        public DbSet<WaitlistEntry> WaitlistEntries { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -52,6 +56,33 @@ namespace RideVasil.Repositories.Data
 
                 // the bell asks for "my unread notifications" every few seconds
                 n.HasIndex(x => new { x.UserId, x.IsRead });
+            });
+
+            modelBuilder.Entity<WaitlistEntry>(w =>
+            {
+                w.HasKey(x => new { x.RideId, x.UserId });
+
+                // deleting a ride (admin) or account removes its waiting list entries
+                w.HasOne(x => x.Ride).WithMany().HasForeignKey(x => x.RideId).OnDelete(DeleteBehavior.Cascade);
+                w.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+
+                // "my waiting lists"
+                w.HasIndex(x => x.UserId);
+            });
+
+            modelBuilder.Entity<RideAlert>(a =>
+            {
+                a.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+                a.HasOne(x => x.FromCity).WithMany().HasForeignKey(x => x.FromCityId).OnDelete(DeleteBehavior.Restrict);
+                a.HasOne(x => x.ToCity).WithMany().HasForeignKey(x => x.ToCityId).OnDelete(DeleteBehavior.Restrict);
+
+                // the same alert only once per user ("any date" = NULL counts as one value too)
+                a.HasIndex(x => new { x.UserId, x.FromCityId, x.ToCityId, x.Date })
+                    .IsUnique()
+                    .AreNullsDistinct(false);
+
+                // finding the alerts that match a newly published ride
+                a.HasIndex(x => new { x.FromCityId, x.ToCityId });
             });
 
             modelBuilder.Entity<UserBlock>(b =>

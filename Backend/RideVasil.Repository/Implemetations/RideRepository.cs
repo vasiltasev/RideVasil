@@ -252,6 +252,15 @@ namespace RideVasil.Repositories.Implementations
             await _context.SaveChangesAsync();
         }
 
+        public async Task<int?> GetCurrentSeatsAsync(Guid rideId)
+        {
+            return await _context.Rides
+                .AsNoTracking()
+                .Where(r => r.Id == rideId)
+                .Select(r => (int?)r.AvailableSeats)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task SetAvailableSeatsAsync(Guid rideId, int seats)
         {
             await _context.Rides

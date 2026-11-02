@@ -6,6 +6,7 @@ using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Passengers;
 using RideVasil.Services.DTOs.Rides;
 using RideVasil.Services.Exceptions;
+using RideVasil.Services.Helpers;
 using RideVasil.Services.Interfaces;
 
 namespace RideVasil.Services.Implementations
@@ -19,6 +20,9 @@ namespace RideVasil.Services.Implementations
         private readonly IRatingRepository _ratingRepository;
         private readonly IExternalPassengerRepository _externalPassengerRepository;
         private readonly INotificationService _notificationService;
+        private readonly IRideAlertService _rideAlertService;
+        private readonly IWaitlistService _waitlistService;
+        private readonly IWaitlistRepository _waitlistRepository;
 
 
         public RideService(
@@ -28,8 +32,14 @@ namespace RideVasil.Services.Implementations
             IUserRepository userRepository,
             IRatingService ratingService,
             IExternalPassengerRepository externalPassengerRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IRideAlertService rideAlertService,
+            IWaitlistService waitlistService,
+            IWaitlistRepository waitlistRepository)
         {
+            _rideAlertService = rideAlertService;
+            _waitlistService = waitlistService;
+            _waitlistRepository = waitlistRepository;
             _notificationService = notificationService;
             _rideRepository = rideRepository;
             _userRepository = userRepository;
@@ -111,6 +121,9 @@ namespace RideVasil.Services.Implementations
             ride.Status = RideStatus.Active;
 
             await _rideRepository.UpdateAsync(ride);
+
+            // people with a matching "notify me" alert hear about it right away
+            await _rideAlertService.NotifyMatchesAsync(ride);
         }
 
         public async Task UpdateSeatsAsync(Guid rideId, int newSeats, Guid userId)
@@ -126,15 +139,18 @@ namespace RideVasil.Services.Implementations
             if (ride.Status == RideStatus.Completed || ride.Status == RideStatus.Cancelled)
                 throw new BadRequestException("Cannot edit seats for this ride");
 
-            if (newSeats <= 0)
-                throw new BadRequestException("Seats must be greater than 0");
+            // AvailableSeats = seats still free for new passengers (accepting a request takes one,
+            // a passenger leaving gives one back). 0 means the ride is full.
+            if (newSeats < 0)
+                throw new BadRequestException("Seats can't be negative");
 
-            var acceptedCount = await _rideRequestRepository.CountAcceptedAsync(rideId);
-
-            if (newSeats < acceptedCount)
-                throw new BadRequestException("Cannot reduce seats below accepted passengers");
+            var seatsBefore = ride.AvailableSeats;
 
             await _rideRepository.SetAvailableSeatsAsync(rideId, newSeats);
+
+            // more free seats: the waiting list hears about it
+            if (newSeats > seatsBefore)
+                await _waitlistService.NotifySeatFreedAsync(rideId);
         }
 
 
@@ -142,6 +158,7 @@ namespace RideVasil.Services.Implementations
 {
     var rides = await _rideRepository.GetByDriverIdAsync(driverId);
     var driver = await _userRepository.GetByIdAsync(driverId);
+    var waitlistCounts = await _waitlistRepository.GetCountsAsync(rides.Select(r => r.Id));
 
     var responses = new List<RideResponse>();
 
@@ -176,6 +193,7 @@ namespace RideVasil.Services.Implementations
             Status = ride.Status,
             DriverProfilePictureUrl = driver?.ProfilePictureUrl,
             Passengers = passengers,
+            WaitlistCount = waitlistCounts.TryGetValue(ride.Id, out var waiting) ? waiting : 0,
             CarMake = ride.CarMake,
             CarModel = ride.CarModel,
             CarYear = ride.CarYear,
@@ -369,6 +387,9 @@ namespace RideVasil.Services.Implementations
                 request.PageSize,
                 userId);
 
+            // my place in line on rides that are full
+            var waitlistPositions = await _waitlistRepository.GetPositionsAsync(userId, rides.Select(r => r.Id));
+
             var responses = new List<RideResponse>();
 
             foreach (var ride in rides)
@@ -422,6 +443,7 @@ namespace RideVasil.Services.Implementations
                     CarColor = ride.CarColor,
 
                     MyRequestStatus = myStatus,
+                    WaitlistPosition = waitlistPositions.TryGetValue(ride.Id, out var position) ? position : null,
 
                     Passengers = passengers,
                     ExternalPassengers = ride.ExternalPassengers
@@ -855,20 +877,6 @@ namespace RideVasil.Services.Implementations
             return changed;
         }
 
-        // departure times are stored in UTC; reminders show them in North Macedonian time
-        private static readonly TimeZoneInfo LocalTimeZone = FindLocalTimeZone();
-
-        private static TimeZoneInfo FindLocalTimeZone()
-        {
-            foreach (var id in new[] { "Europe/Skopje", "Central European Standard Time" })
-            {
-                try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
-                catch (Exception) { /* try the next name */ }
-            }
-
-            return TimeZoneInfo.Utc;
-        }
-
         public async Task<int> SendDepartureRemindersAsync(TimeSpan before)
         {
             var now = DateTime.UtcNow;
@@ -877,7 +885,7 @@ namespace RideVasil.Services.Implementations
 
             foreach (var ride in rides)
             {
-                var departure = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(ride.DepartureTime, DateTimeKind.Utc), LocalTimeZone);
+                var departure = LocalTime.FromUtc(ride.DepartureTime);
                 var message = $"Reminder: your ride {NotificationService.Route(ride)} leaves at {departure:HH:mm}";
 
                 var passengerIds = ride.RideRequests
@@ -914,6 +922,8 @@ namespace RideVasil.Services.Implementations
             ride.Status = RideStatus.Cancelled;
 
             await _rideRepository.UpdateAsync(ride);
+
+            await _waitlistService.NotifyRideCancelledAsync(ride);
 
             // everyone with an accepted or still-pending request on this ride
             var passengerIds = (await _rideRequestRepository.GetByRideIdAsync(rideId))

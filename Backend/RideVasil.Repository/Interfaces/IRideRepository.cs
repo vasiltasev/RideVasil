@@ -37,6 +37,10 @@ namespace RideVasil.Repositories.Interfaces
         // the driver edits the seat count (the only place seats are set directly)
         Task SetAvailableSeatsAsync(Guid rideId, int seats);
 
+        // the seat count as it is in the database right now (seats change through direct updates,
+        // so a ride loaded earlier in the same request can show an old number)
+        Task<int?> GetCurrentSeatsAsync(Guid rideId);
+
         // published rides departing between the two times (for departure reminders)
         Task<List<Ride>> GetActiveDepartingBetweenAsync(DateTime from, DateTime to);
 

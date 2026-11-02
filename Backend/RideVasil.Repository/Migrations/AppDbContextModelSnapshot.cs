@@ -268,6 +268,41 @@ namespace RideVasil.Repositories.Migrations
                     b.ToTable("Rides");
                 });
 
+            modelBuilder.Entity("RideVasil.Domain.Models.RideAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FromCityId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ToCityId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ToCityId");
+
+                    b.HasIndex("FromCityId", "ToCityId");
+
+                    b.HasIndex("UserId", "FromCityId", "ToCityId", "Date")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "FromCityId", "ToCityId", "Date"), false);
+
+                    b.ToTable("RideAlerts");
+                });
+
             modelBuilder.Entity("RideVasil.Domain.Models.RideChatRead", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -468,6 +503,24 @@ namespace RideVasil.Repositories.Migrations
                     b.ToTable("UserReports");
                 });
 
+            modelBuilder.Entity("RideVasil.Domain.Models.WaitlistEntry", b =>
+                {
+                    b.Property<Guid>("RideId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("RideId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("WaitlistEntries");
+                });
+
             modelBuilder.Entity("RideVasil.Domain.Models.AdminAuditLog", b =>
                 {
                     b.HasOne("RideVasil.Domain.Models.User", "Admin")
@@ -558,6 +611,33 @@ namespace RideVasil.Repositories.Migrations
                     b.Navigation("FromCity");
 
                     b.Navigation("ToCity");
+                });
+
+            modelBuilder.Entity("RideVasil.Domain.Models.RideAlert", b =>
+                {
+                    b.HasOne("RideVasil.Domain.Models.City", "FromCity")
+                        .WithMany()
+                        .HasForeignKey("FromCityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RideVasil.Domain.Models.City", "ToCity")
+                        .WithMany()
+                        .HasForeignKey("ToCityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RideVasil.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FromCity");
+
+                    b.Navigation("ToCity");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("RideVasil.Domain.Models.RideChatRead", b =>
@@ -660,6 +740,25 @@ namespace RideVasil.Repositories.Migrations
                     b.Navigation("Reporter");
 
                     b.Navigation("ReviewedByAdmin");
+                });
+
+            modelBuilder.Entity("RideVasil.Domain.Models.WaitlistEntry", b =>
+                {
+                    b.HasOne("RideVasil.Domain.Models.Ride", "Ride")
+                        .WithMany()
+                        .HasForeignKey("RideId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RideVasil.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ride");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("RideVasil.Domain.Models.Ride", b =>

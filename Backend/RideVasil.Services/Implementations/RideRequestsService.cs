@@ -18,6 +18,8 @@ namespace RideVasil.Services.Implementations
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly INotificationService _notificationService;
         private readonly IUserBlockRepository _blockRepository;
+        private readonly IWaitlistService _waitlistService;
+        private readonly IWaitlistRepository _waitlistRepository;
 
         public RideRequestService(
             IRideRequestRepository requestRepository,
@@ -25,9 +27,13 @@ namespace RideVasil.Services.Implementations
             IRideRepository rideRepository,
             IUserRepository userRepository,
             INotificationService notificationService,
-            IUserBlockRepository blockRepository)
+            IUserBlockRepository blockRepository,
+            IWaitlistService waitlistService,
+            IWaitlistRepository waitlistRepository)
         {
             _blockRepository = blockRepository;
+            _waitlistService = waitlistService;
+            _waitlistRepository = waitlistRepository;
             _notificationService = notificationService;
             _requestRepository = requestRepository;
             _rideRepository = rideRepository;
@@ -60,6 +66,10 @@ namespace RideVasil.Services.Implementations
             if (existingRequest != null)
                 throw new BadRequestException("Ride already requested");
 
+            // a full ride takes a waiting list instead (a request could never be accepted)
+            if (ride.AvailableSeats <= 0)
+                throw new BadRequestException("This ride is full. Join the waiting list instead.");
+
             var rideRequest = new RideRequest
             {
                 Id = Guid.NewGuid(),
@@ -77,6 +87,9 @@ namespace RideVasil.Services.Implementations
                 // the same passenger sent two requests at the same moment; the unique index keeps one
                 throw new BadRequestException("Ride already requested");
             }
+
+            // they got their request in, so they no longer wait
+            await _waitlistRepository.LeaveAsync(rideId, userId);
 
             var passenger = await _userRepository.GetByIdAsync(userId);
             await _notificationService.NotifyAsync(
@@ -272,6 +285,9 @@ namespace RideVasil.Services.Implementations
             if (!await _rideRequestRepository.TryRejectAsync(rideRequest.Id, ride.Id, rideRequest.Status))
                 throw new BadRequestException("This request was just changed. Please refresh and try again.");
 
+            if (wasAccepted)
+                await _waitlistService.NotifySeatFreedAsync(ride.Id);
+
             var passenger = await _userRepository.GetByIdAsync(userId);
             var name = $"{passenger?.Name} {passenger?.LastName}";
             await _notificationService.NotifyAsync(
@@ -308,6 +324,8 @@ namespace RideVasil.Services.Implementations
            
             if (!await _rideRequestRepository.TryRejectAsync(rideRequest.Id, ride.Id, RideRequestStatus.Accepted))
                 throw new BadRequestException("This passenger already left the ride.");
+
+            await _waitlistService.NotifySeatFreedAsync(ride.Id);
 
             await _notificationService.NotifyAsync(
                 new[] { rideRequest.PassengerId },

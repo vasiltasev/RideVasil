@@ -373,8 +373,9 @@ export default function DriverRides() {
 
     const newSeats = Number(editingSeats[rideId]);
 
-    if (newSeats <= 0) {
-      notify(rideId, "error", "Seats must be greater than 0");
+    // seats still free for new passengers; 0 = full
+    if (editingSeats[rideId] === undefined || editingSeats[rideId] === "" || !Number.isInteger(newSeats) || newSeats < 0) {
+      notify(rideId, "error", "Enter the number of free seats (0 or more).");
       return;
     }
 
@@ -524,10 +525,10 @@ export default function DriverRides() {
                       <div style={divider} />
                       <div className="rf-field-row" style={{ ...row, alignItems: "flex-end" }}>
                         <TextField
-                          label="Available seats"
+                          label="Free seats"
                           icon={Users}
                           type="number"
-                          min="1"
+                          min="0"
                           value={editingSeats[ride.id] ?? ride.availableSeats}
                           onChange={(e) => handleSeatChange(ride.id, e.target.value)}
                         />
@@ -535,7 +536,12 @@ export default function DriverRides() {
                           Save seat count
                         </Button>
                       </div>
-                      <span style={mutedSmall}>Update the number of seats you’re offering to new passengers.</span>
+                      <span style={mutedSmall}>Seats still free for new passengers (accepted passengers aren’t counted). Set 0 to stop new requests.</span>
+                      {ride.waitlistCount > 0 && (
+                        <span style={{ ...mutedSmall, color: "var(--rf-text-accent)", fontWeight: 700 }}>
+                          {ride.waitlistCount} {ride.waitlistCount === 1 ? "person is" : "people are"} on the waiting list. Adding a seat lets them know right away.
+                        </span>
+                      )}
                     </>
                   )}
                 </Card>

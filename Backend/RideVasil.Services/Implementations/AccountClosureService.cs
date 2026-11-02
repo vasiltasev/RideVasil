@@ -13,14 +13,17 @@ namespace RideVasil.Services.Implementations
         private readonly IRideRepository _rideRepository;
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly INotificationService _notificationService;
+        private readonly IWaitlistService _waitlistService;
 
         public AccountClosureService(
             IAdminRepository adminRepository,
             IUserRepository userRepository,
             IRideRepository rideRepository,
             IRideRequestRepository rideRequestRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IWaitlistService waitlistService)
         {
+            _waitlistService = waitlistService;
             _adminRepository = adminRepository;
             _userRepository = userRepository;
             _rideRepository = rideRepository;
@@ -51,6 +54,8 @@ namespace RideVasil.Services.Implementations
                     $"The ride {ride.FromCity?.Name} → {ride.ToCity?.Name} was cancelled because the driver's account was closed",
                     "/",
                     ride.Id);
+
+                await _waitlistService.NotifyRideCancelledAsync(ride);
             }
 
             // 2. they leave rides they joined (or asked to join) that haven't happened yet; seats go back
@@ -71,6 +76,8 @@ namespace RideVasil.Services.Implementations
                         $"A passenger left your ride {request.Ride.FromCity?.Name} → {request.Ride.ToCity?.Name} (their account was closed)",
                         "/my-rides",
                         request.RideId);
+
+                    await _waitlistService.NotifySeatFreedAsync(request.RideId);
                 }
             }
 
