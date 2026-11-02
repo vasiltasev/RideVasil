@@ -1,7 +1,9 @@
-﻿using BCrypt.Net;
+﻿using Microsoft.EntityFrameworkCore;
+using BCrypt.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using RideVasil.Domain.Enums;
 using RideVasil.Domain.Models;
 using RideVasil.Repositories.Implementations;
 using RideVasil.Repositories.Interfaces;
@@ -24,6 +26,11 @@ namespace RideVasil.Services.Implementations
         private readonly IRatingService _ratingService;
         private readonly IRideRepository _rideRepository;
         private readonly IRideRequestRepository _rideRequestRepository;
+        private readonly IRefreshTokenRepository _refreshTokenRepository;
+
+        // how long a refresh token stays valid (Jwt:RefreshTokenDays in appsettings, default 30)
+        private int RefreshTokenDays =>
+            int.TryParse(_configuration["Jwt:RefreshTokenDays"], out var days) && days > 0 ? days : 30;
 
 
         public UserService(
@@ -31,8 +38,10 @@ namespace RideVasil.Services.Implementations
     IConfiguration configuration,
     IRatingService ratingService,
     IRideRepository rideRepository,
-    IRideRequestRepository rideRequestRepository)
+    IRideRequestRepository rideRequestRepository,
+    IRefreshTokenRepository refreshTokenRepository)
         {
+            _refreshTokenRepository = refreshTokenRepository;
             _userRepository = userRepository;
             _configuration = configuration;
             _ratingService = ratingService;
@@ -51,7 +60,8 @@ namespace RideVasil.Services.Implementations
             var claims = new[]
             {
         new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new Claim(ClaimTypes.Email, user.Email)
+        new Claim(ClaimTypes.Email, user.Email),
+        new Claim(ClaimTypes.Role, user.Role.ToString())
     };
 
             var token = new JwtSecurityToken(
@@ -77,14 +87,26 @@ namespace RideVasil.Services.Implementations
                 Id = Guid.NewGuid(),
                 Name = request.Name,
                 LastName = request.LastName,
-                Email = request.Email,
+                Email = request.Email.Trim(),
                 Phone = request.Phone,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
                 Gender = request.Gender,
                 DateOfBirth = DateTime.SpecifyKind(request.DateOfBirth, DateTimeKind.Utc),
             };
 
-            await _userRepository.AddAsync(user);
+            try
+            {
+                await _userRepository.AddAsync(user);
+            }
+            catch (DbUpdateException)
+            {
+                // two sign-ups with the same email at the same moment: the unique index
+                // (IX_Users_Email_Lower) blocks the second one
+                if (await _userRepository.GetByEmailAsync(request.Email) != null)
+                    throw new BadRequestException("User already exists");
+
+                throw;
+            }
         }
 
 
@@ -93,7 +115,8 @@ namespace RideVasil.Services.Implementations
         {
         var user = await _userRepository.GetByEmailAsync(request.Email);
 
-        if (user == null)
+        // closed accounts can't log in (their email and password were replaced anyway)
+        if (user == null || user.IsDeleted)
             return null;
 
         var validPassword = BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash);
@@ -101,13 +124,107 @@ namespace RideVasil.Services.Implementations
         if (!validPassword)
             return null;
 
-        var token = GenerateJwtToken(user);
+        // only after the right password, so this doesn't reveal which emails exist
+        if (user.IsSuspended)
+            throw new ForbiddenException("This account has been suspended. Please contact Ride Fixer support.");
 
-        return new LoginResponse
-        {
-            Token = token
-        };
+        await _refreshTokenRepository.DeleteOldForUserAsync(user.Id);
+
+        return await IssueTokensAsync(user);
        }
+
+        public async Task<LoginResponse?> RefreshAsync(string refreshToken)
+        {
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                return null;
+
+            var stored = await _refreshTokenRepository.GetByHashAsync(HashToken(refreshToken));
+
+            if (stored == null || stored.RevokedAt != null || stored.ExpiresAt <= DateTime.UtcNow)
+                return null;
+
+            // each refresh token works once; if two requests race, only one gets new tokens
+            if (!await _refreshTokenRepository.TryRevokeAsync(stored.Id))
+                return null;
+
+            var user = await _userRepository.GetByIdAsync(stored.UserId);
+
+            if (user == null || user.IsDeleted || user.IsSuspended)
+                return null;
+
+            return await IssueTokensAsync(user);
+        }
+
+        public async Task LogoutAsync(string refreshToken)
+        {
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                return;
+
+            var stored = await _refreshTokenRepository.GetByHashAsync(HashToken(refreshToken));
+
+            if (stored != null)
+                await _refreshTokenRepository.TryRevokeAsync(stored.Id);
+        }
+
+        // a short-lived JWT plus a new random refresh token (only its hash is saved)
+        private async Task<LoginResponse> IssueTokensAsync(User user)
+        {
+            var refreshToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(64));
+
+            await _refreshTokenRepository.AddAsync(new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                TokenHash = HashToken(refreshToken),
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddDays(RefreshTokenDays)
+            });
+
+            return new LoginResponse
+            {
+                Token = GenerateJwtToken(user),
+                RefreshToken = refreshToken,
+                Role = user.Role.ToString()
+            };
+        }
+
+        public async Task<string> EnsureAdminAccountAsync(string email, string password)
+        {
+            email = email.Trim();
+
+            if (password.Length < 8)
+                return "Admin account not created: Admin:Password must be at least 8 characters";
+
+            var existing = await _userRepository.GetByEmailAsync(email);
+
+            if (existing != null)
+            {
+                // never turn somebody's normal account into the admin
+                return existing.Role == UserRole.Admin
+                    ? $"Admin account {email} is ready"
+                    : $"Admin account not created: {email} already belongs to a regular user";
+            }
+
+            await _userRepository.AddAsync(new User
+            {
+                Id = Guid.NewGuid(),
+                Name = "Ride Fixer",
+                LastName = "Admin",
+                Email = email,
+                Phone = "",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                Role = UserRole.Admin,
+                DateOfBirth = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                CreatedAt = DateTime.UtcNow
+            });
+
+            return $"Admin account {email} created";
+        }
+
+        private static string HashToken(string token)
+        {
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+        }
 
 
         public async Task<UserResponse> GetByEmailAsync(string email)
@@ -140,6 +257,9 @@ namespace RideVasil.Services.Implementations
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
 
             await _userRepository.UpdateAsync(user);
+
+            // sign out every other device; the current one keeps working until its token expires
+            await _refreshTokenRepository.RevokeAllForUserAsync(userId);
         }
 
         public async Task<UserResponse> GetByIdAsync(Guid id)
@@ -173,6 +293,7 @@ namespace RideVasil.Services.Implementations
                 Age = age,
                 DriverCompletedRides = driverCompleted,
                 PassengerCompletedRides = passengerCompleted,
+                IsDeleted = user.IsDeleted,
 
 
             };

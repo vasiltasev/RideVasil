@@ -6,6 +6,14 @@ public interface IUserService
 {
     Task RegisterAsync(UserRegisterRequest request);
     Task<LoginResponse?> LoginAsync(UserLoginRequest request);
+
+    // new token pair for a valid refresh token (which is used up); null if it is invalid/expired/used
+    Task<LoginResponse?> RefreshAsync(string refreshToken);
+
+    Task LogoutAsync(string refreshToken);
+
+    // creates the admin account at startup if it doesn't exist; returns a line for the log
+    Task<string> EnsureAdminAccountAsync(string email, string password);
     Task<UserResponse> GetByIdAsync(Guid id);
     Task<UserResponse> GetByEmailAsync(string email);
 

@@ -10,6 +10,8 @@ import Card from "../components/ui/Card";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import RouteMap from "../components/ui/RouteMap";
 import StatusBadge from "../components/ui/StatusBadge";
+import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
+import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
 
 const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
@@ -26,6 +28,8 @@ function UpcomingRides() {
   const [leaveErrors, setLeaveErrors] = useState({});
 
   const navigate = useNavigate();
+  const hubConnected = useRideHubConnected();
+  const unreadChats = useUnreadChats();
 
   // load the rides once; re-running this on every rides change caused an endless request loop
   useEffect(() => {
@@ -33,14 +37,23 @@ function UpcomingRides() {
     fetchMe();
   }, []);
 
-  // refresh each ride's chat every 4 seconds
+  // new chat messages arrive live over SignalR
+  useEffect(() => onRideHub("MessageCreated", addMessage), []);
+
+  // while the live connection is down, refresh each ride's chat every 4 seconds instead;
+  // when it (re)connects, reload once to catch anything sent while it was down
   useEffect(() => {
+    if (hubConnected) {
+      rides.forEach(r => fetchMessages(r.id));
+      return;
+    }
+
     const interval = setInterval(() => {
       rides.forEach(r => fetchMessages(r.id));
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [rides]);
+  }, [rides, hubConnected]);
 
   const fetchUpcomingRides = async () => {
     try {
@@ -78,19 +91,31 @@ function UpcomingRides() {
     }
   };
 
+  // add one message to its ride's chat (only for rides shown here, and only once)
+  function addMessage(message) {
+    setMessages(prev => {
+      const list = prev[message.rideId];
+      if (!list || list.some(m => m.id === message.id)) return prev;
+
+      return { ...prev, [message.rideId]: [...list, message] };
+    });
+  }
+
   const sendMessage = async (rideId) => {
     const text = texts[rideId];
     if (!text || !text.trim()) return;
 
     try {
-      await api.post(`/rides/${rideId}/messages`, { text });
+      const res = await api.post(`/rides/${rideId}/messages`, { text });
 
       setTexts(prev => ({
         ...prev,
         [rideId]: ""
       }));
 
-      fetchMessages(rideId);
+      // the backend returns the saved message; older backends return nothing, so reload then
+      if (res.data?.id) addMessage(res.data);
+      else fetchMessages(rideId);
     } catch (err) {
       console.error("SEND MESSAGE ERROR", err);
     }
@@ -289,6 +314,8 @@ function UpcomingRides() {
                   text={texts[ride.id]}
                   onTextChange={(value) => setTexts(prev => ({ ...prev, [ride.id]: value }))}
                   onSend={() => sendMessage(ride.id)}
+                  unreadCount={unreadChats.byRide[ride.id] || 0}
+                  onRead={() => markChatRead(ride.id)}
                 />
 
               </div>

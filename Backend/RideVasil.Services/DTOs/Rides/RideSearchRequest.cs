@@ -15,6 +15,10 @@ public class RideSearchRequest
     public string? SortBy { get; set; }      // "price" or "departure"
     public string? SortOrder { get; set; }   // "asc" or "desc"
 
+    public int? MinSeats { get; set; }          // at least this many seats left
+    public decimal? MaxPrice { get; set; }      // price per seat up to this
+    public double? MinDriverRating { get; set; } // driver's average rating at least this (1-5)
+
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 }

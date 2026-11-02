@@ -156,6 +156,7 @@ body {
 .rf-nav-pill.rf-active:hover { background: var(--rf-brown); }
 
 .rf-menu-item:hover { background: var(--rf-muted); }
+.rf-admin-row:hover { background: var(--rf-muted); }
 
 .rf-tab:hover { color: var(--rf-text); }
 

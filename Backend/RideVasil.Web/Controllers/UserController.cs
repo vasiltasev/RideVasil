@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using RideVasil.Services.DTOs.Users;
 using RideVasil.Services.Interfaces;
 using System.Security.Claims;
@@ -33,6 +34,7 @@ namespace RideVasil.Web.Controllers
 
         // POST: api/users/login
         [HttpPost("login")]
+        [EnableRateLimiting(RateLimitPolicies.Login)]
         public async Task<ActionResult<LoginResponse>> Login([FromBody] UserLoginRequest request)
         {
             var response = await _userService.LoginAsync(request);
@@ -41,6 +43,27 @@ namespace RideVasil.Web.Controllers
                 return Unauthorized("Invalid credentials");
 
             return Ok(response);
+        }
+
+        // POST: api/users/refresh - new login token from a refresh token (no Authorization header needed)
+        [HttpPost("refresh")]
+        public async Task<ActionResult<LoginResponse>> Refresh([FromBody] RefreshTokenRequest request)
+        {
+            var response = await _userService.RefreshAsync(request.RefreshToken);
+
+            if (response == null)
+                return Unauthorized("Invalid refresh token");
+
+            return Ok(response);
+        }
+
+        // POST: api/users/logout - revokes the refresh token so it can't be used again
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
+        {
+            await _userService.LogoutAsync(request.RefreshToken);
+
+            return NoContent();
         }
 
         [Authorize]
@@ -81,7 +104,8 @@ namespace RideVasil.Web.Controllers
             return Ok(new { profilePictureUrl = url });
         }
 
-        [Authorize]
+        // users and the admin account
+        [Authorize(Policy = AuthPolicies.AnyAccount)]
         [HttpGet("me")]
         public async Task<IActionResult> GetCurrentUser()
         {
@@ -92,7 +116,7 @@ namespace RideVasil.Web.Controllers
             return Ok(user);
         }
 
-        [Authorize]
+        [Authorize(Policy = AuthPolicies.AnyAccount)]
         [HttpPut("change-password")]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
         {
@@ -112,7 +136,8 @@ namespace RideVasil.Web.Controllers
             if (user == null)
                 return NotFound();
 
-            return Ok(user);
+            // public profile only: no email or phone for other users
+            return Ok(PublicUserResponse.From(user));
         }
     }
 }

@@ -31,13 +31,31 @@ public class RideMessagesController : ControllerBase
         return Ok(messages);
     }
 
+    // POST api/rides/{rideId}/messages/read - the user has seen this chat
+    [HttpPost("read")]
+    public async Task<IActionResult> MarkRead(Guid rideId)
+    {
+        await _service.MarkRead(rideId, GetUserId());
+
+        return NoContent();
+    }
+
+    // GET api/rides/messages/unread - unread counts per ride, for the navbar and chat badges
+    [HttpGet("/api/rides/messages/unread")]
+    public async Task<IActionResult> GetUnreadCounts()
+    {
+        var counts = await _service.GetUnreadCounts(GetUserId());
+
+        return Ok(counts);
+    }
+
     [HttpPost]
     public async Task<IActionResult> SendMessage(Guid rideId, SendMessageRequest request)
     {
         var userId = GetUserId();
 
-        await _service.SendMessage(rideId, userId, request.Text);
+        var message = await _service.SendMessage(rideId, userId, request.Text);
 
-        return Ok();
+        return Ok(message);
     }
 }

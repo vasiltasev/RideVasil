@@ -25,5 +25,19 @@ namespace RideVasil.Domain.Models
 
         public DateTime DateOfBirth { get; set; }
 
+        // normal user or the admin account (admins only manage the app)
+        public UserRole Role { get; set; } = UserRole.User;
+
+        // set by an admin: the user can't log in and their rides are hidden from search
+        public bool IsSuspended { get; set; }
+
+        public DateTime? SuspendedAt { get; set; }
+
+        // account closed by an admin: personal data was removed ("Deleted user"),
+        // rides / messages / ratings stay so other people's history stays intact
+        public bool IsDeleted { get; set; }
+
+        public DateTime? DeletedAt { get; set; }
+
     }
 }

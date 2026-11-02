@@ -1,10 +1,13 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { Bell, ChevronDown, LogOut, Plus, User } from "lucide-react";
+import { ChevronDown, LogOut, Plus, User } from "lucide-react";
 import api from "../api/axios";
 import Avatar from "./ui/Avatar";
 import BrandLogo from "./ui/BrandLogo";
 import Button from "./ui/Button";
+import NotificationBell from "./NotificationBell";
+import { logout } from "../api/auth";
+import { useUnreadChats } from "../realtime/unreadChats";
 
 const SECTIONS = [
   { key: "find", label: "Find a ride", to: "/" },
@@ -66,9 +69,13 @@ function Navbar() {
   }, [menuOpen]);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    logout();
     navigate("/login");
   };
+
+  const unreadChats = useUnreadChats();
+  // unread chat messages shown on each nav item
+  const unreadFor = { journeys: unreadChats.passenger, driver: unreadChats.driver, "/upcoming-rides": unreadChats.passenger };
 
   const section = getSection(path);
   const activeTab = JOURNEY_TABS.find(t => path.startsWith(t.to));
@@ -84,6 +91,7 @@ function Navbar() {
         <nav className="rf-nav-links" style={navLinks}>
           {SECTIONS.map(s => {
             const active = s.key === section;
+            const unread = unreadFor[s.key] || 0;
             return (
               <button
                 key={s.key}
@@ -91,8 +99,10 @@ function Navbar() {
                 className={`rf-nav-pill${active ? " rf-active" : ""}`}
                 onClick={() => navigate(s.to)}
                 style={active ? { ...navPill, ...navPillActive } : navPill}
+                aria-label={unread ? `${s.label}, ${unread} unread messages` : undefined}
               >
                 {s.label}
+                {unread > 0 && <span style={countBadge}>{unread > 9 ? "9+" : unread}</span>}
               </button>
             );
           })}
@@ -103,10 +113,7 @@ function Navbar() {
             Create ride
           </Button>
 
-          {/* notifications are not implemented yet */}
-          <button type="button" className="rf-icon-button" style={iconButton} aria-label="Notifications">
-            <Bell size={20} strokeWidth={1.5} />
-          </button>
+          <NotificationBell />
 
           <div ref={menuRef} style={{ position: "relative" }}>
             <button
@@ -156,6 +163,7 @@ function Navbar() {
         <div className="rf-tabs" style={tabs}>
           {JOURNEY_TABS.map(t => {
             const active = t === activeTab;
+            const unread = unreadFor[t.to] || 0;
             return (
               <button
                 key={t.to}
@@ -163,8 +171,10 @@ function Navbar() {
                 className="rf-tab"
                 onClick={() => navigate(t.to)}
                 style={active ? { ...tab, ...tabActive } : tab}
+                aria-label={unread ? `${t.label}, ${unread} unread messages` : undefined}
               >
                 {t.label}
+                {unread > 0 && <span style={countBadge}>{unread > 9 ? "9+" : unread}</span>}
               </button>
             );
           })}
@@ -221,6 +231,25 @@ const navPill = {
   transition: "background 0.15s ease"
 };
 
+// small count of unread chat messages next to a nav item
+const countBadge = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  minWidth: "18px",
+  height: "18px",
+  boxSizing: "border-box",
+  marginLeft: "8px",
+  padding: "0 5px",
+  borderRadius: "100px",
+  background: "var(--rf-coral)",
+  color: "#FFFFFF",
+  fontSize: "11px",
+  fontWeight: 700,
+  lineHeight: 1,
+  verticalAlign: "middle"
+};
+
 const navPillActive = {
   background: "var(--rf-brown)",
   color: "var(--rf-on-inverse)"
@@ -233,16 +262,6 @@ const actions = {
   display: "flex",
   alignItems: "center",
   gap: "18px"
-};
-
-const iconButton = {
-  display: "flex",
-  padding: 0,
-  border: "none",
-  borderRadius: 0,
-  background: "none",
-  color: "var(--rf-text)",
-  cursor: "pointer"
 };
 
 const accountButton = {

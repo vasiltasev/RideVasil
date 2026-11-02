@@ -25,4 +25,7 @@ public class UserResponse
 
     public int PassengerCompletedRides { get; set; }
 
+    // account closed by an admin (shown as "Deleted user")
+    public bool IsDeleted { get; set; }
+
 }

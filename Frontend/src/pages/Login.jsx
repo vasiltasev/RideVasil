@@ -32,14 +32,18 @@ function Login() {
 
     try {
       const response = await api.post("/users/login", form);
-      const token = response.data.token;
+      localStorage.setItem("token", response.data.token);
+      // lets the app renew the login quietly when the token expires (see api/axios.js)
+      localStorage.setItem("refreshToken", response.data.refreshToken);
 
-      localStorage.setItem("token", token);
-
-      navigate("/");
+      navigate(response.data.role === "Admin" ? "/admin" : "/");
     } catch (err) {
       if (err.response?.status === 401) {
         setError("Invalid email or password.");
+      } else if (err.response?.status === 403) {
+        setError(err.response.data?.message || "This account has been suspended.");
+      } else if (err.response?.status === 429) {
+        setError(err.response.data?.message || "Too many login attempts. Please wait a minute and try again.");
       } else {
         setError("Login failed. Please try again.");
       }
@@ -133,10 +137,9 @@ function Login() {
 
           <p style={terms}>
             By continuing, you agree to our{" "}
-            {/* not implemented yet */}
-            <button type="button" className="rf-link" style={termsLink}>Terms of service</button>
+            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/terms")}>Terms of service</button>
             {" "}and{" "}
-            <button type="button" className="rf-link" style={termsLink}>Privacy policy</button>.
+            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/privacy")}>Privacy policy</button>.
           </p>
 
         </form>

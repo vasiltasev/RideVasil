@@ -64,6 +64,7 @@ namespace RideVasil.Web.Controllers
             return Ok("Left ride successfully");
         }
 
+        [Authorize]
         [HttpGet("my")]
         public async Task<ActionResult<List<RideRequestResponse>>> GetMyRequests()
         {

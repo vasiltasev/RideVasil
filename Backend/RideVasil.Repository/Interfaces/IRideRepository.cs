@@ -11,6 +11,9 @@ namespace RideVasil.Repositories.Interfaces
         Task<Ride?> GetByIdAsync(Guid id);
         Task<List<Ride>> SearchAsync(int fromCityId, int toCityId, DateTime? departureDate, RideStatus? status, int? driverGender, string? sortBy,
         string? sortOrder,
+        int? minSeats,
+        decimal? maxPrice,
+        double? minDriverRating,
         int page,
         int pageSize);
         Task AddAsync(Ride ride);
@@ -23,6 +26,18 @@ namespace RideVasil.Repositories.Interfaces
         Task<int> CountCompletedDriverRidesAsync(Guid driverId);
 
         Task<List<Ride>> GetCompletedRidesForUserAsync(Guid userId);
+
+        // created or published rides that departed before the cutoff (for the auto-finish job)
+        Task<List<Ride>> GetUnfinishedDepartedBeforeAsync(DateTime cutoff);
+
+        // changes the status only if it is still "expected"; returns false if someone changed it meanwhile
+        Task<bool> TryChangeStatusAsync(Guid rideId, RideStatus expected, RideStatus newStatus);
+
+        // the driver edits the seat count (the only place seats are set directly)
+        Task SetAvailableSeatsAsync(Guid rideId, int seats);
+
+        // published rides departing between the two times (for departure reminders)
+        Task<List<Ride>> GetActiveDepartingBetweenAsync(DateTime from, DateTime to);
 
 
     }

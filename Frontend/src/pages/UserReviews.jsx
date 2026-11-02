@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { HeartHandshake, Search, Star } from "lucide-react";
+import { Flag, HeartHandshake, Search, Star } from "lucide-react";
 import api from "../api/axios";
 import Navbar from "../components/Navbar";
 import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StarRating from "../components/ui/StarRating";
+import ReportUserDialog from "../components/ReportUserDialog";
 
 const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
@@ -20,6 +21,7 @@ function UserReviews() {
   const [reviewsFor, setReviewsFor] = useState({ userId: null, list: [] });
   const [profileFor, setProfileFor] = useState({ userId: null, data: null, notFound: false });
   const [me, setMe] = useState(null);
+  const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -65,6 +67,8 @@ function UserReviews() {
   const isMe = me && profile && me.id === profile.id;
   const fullName = profile ? `${profile.name} ${profile.lastName}` : "";
   const hasRating = profile && profile.totalRatings > 0;
+  // not on your own page, and closed accounts can't be reported
+  const canReport = me && profile && !isMe && !profile.isDeleted;
 
   return (
     <div style={background}>
@@ -179,6 +183,12 @@ function UserReviews() {
                   <HeartHandshake size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
                   <span>Reviews are left after completed rides. Keep it kind, honest, and about the ride.</span>
                 </div>
+
+                {canReport && (
+                  <button type="button" className="rf-link" style={reportLink} onClick={() => setReporting(true)}>
+                    <Flag size={15} strokeWidth={1.75} /> Report {profile.name}
+                  </button>
+                )}
               </div>
 
             </div>
@@ -186,6 +196,10 @@ function UserReviews() {
         )}
 
       </div>
+
+      {reporting && profile && (
+        <ReportUserDialog userId={profile.id} userName={profile.name} onClose={() => setReporting(false)} />
+      )}
     </div>
   );
 }
@@ -194,6 +208,21 @@ export default UserReviews;
 
 
 /* PAGE */
+
+const reportLink = {
+  alignSelf: "flex-start",
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "6px",
+  padding: 0,
+  border: "none",
+  background: "none",
+  color: "var(--rf-text-secondary)",
+  fontFamily: "inherit",
+  fontSize: "13px",
+  fontWeight: 700,
+  cursor: "pointer"
+};
 
 const background = {
   minHeight: "100%",

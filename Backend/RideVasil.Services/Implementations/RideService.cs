@@ -18,6 +18,7 @@ namespace RideVasil.Services.Implementations
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly IRatingRepository _ratingRepository;
         private readonly IExternalPassengerRepository _externalPassengerRepository;
+        private readonly INotificationService _notificationService;
 
 
         public RideService(
@@ -26,8 +27,10 @@ namespace RideVasil.Services.Implementations
             IRideRequestRepository rideRequestRepository,
             IUserRepository userRepository,
             IRatingService ratingService,
-            IExternalPassengerRepository externalPassengerRepository)
+            IExternalPassengerRepository externalPassengerRepository,
+            INotificationService notificationService)
         {
+            _notificationService = notificationService;
             _rideRepository = rideRepository;
             _userRepository = userRepository;
             _ratingService = ratingService;
@@ -131,9 +134,7 @@ namespace RideVasil.Services.Implementations
             if (newSeats < acceptedCount)
                 throw new BadRequestException("Cannot reduce seats below accepted passengers");
 
-            ride.AvailableSeats = newSeats;
-
-            await _rideRepository.UpdateAsync(ride);
+            await _rideRepository.SetAvailableSeatsAsync(rideId, newSeats);
         }
 
 
@@ -335,6 +336,15 @@ namespace RideVasil.Services.Implementations
             if (request.PageSize <= 0 || request.PageSize > 50)
                 request.PageSize = 10;
 
+            if (request.MinSeats.HasValue && request.MinSeats < 1)
+                throw new BadRequestException("Minimum seats must be at least 1");
+
+            if (request.MaxPrice.HasValue && request.MaxPrice <= 0)
+                throw new BadRequestException("Maximum price must be greater than 0");
+
+            if (request.MinDriverRating.HasValue && (request.MinDriverRating < 1 || request.MinDriverRating > 5))
+                throw new BadRequestException("Driver rating must be between 1 and 5");
+
             DateTime? departureDateUtc = null;
 
             if (request.DepartureDate.HasValue)
@@ -352,6 +362,9 @@ namespace RideVasil.Services.Implementations
                 request.DriverGender,
                 request.SortBy,
                 request.SortOrder,
+                request.MinSeats,
+                request.MaxPrice,
+                request.MinDriverRating,
                 request.Page,
                 request.PageSize);
 
@@ -754,6 +767,131 @@ namespace RideVasil.Services.Implementations
             ride.Status = RideStatus.Completed;
 
             await _rideRepository.UpdateAsync(ride);
+
+            var passengerIds = (await _rideRequestRepository.GetByRideIdAsync(rideId))
+                .Where(r => r.Status == RideRequestStatus.Accepted)
+                .Select(r => r.PassengerId);
+
+            await _notificationService.NotifyAsync(
+                passengerIds,
+                NotificationTypes.RideCompleted,
+                $"Your ride {NotificationService.Route(ride)} is complete. Rate your driver!",
+                "/rate-rides",
+                ride.Id);
+        }
+
+        // Run by the background job. A published ride that had passengers (app or offline) is marked
+        // completed so everyone can rate; a ride nobody joined, or one that was never published, is cancelled.
+        public async Task<int> FinishDepartedRidesAsync(TimeSpan grace)
+        {
+            var rides = await _rideRepository.GetUnfinishedDepartedBeforeAsync(DateTime.UtcNow - grace);
+            var changed = 0;
+
+            foreach (var ride in rides)
+            {
+                var route = NotificationService.Route(ride);
+
+                var acceptedIds = ride.RideRequests
+                    .Where(r => r.Status == RideRequestStatus.Accepted)
+                    .Select(r => r.PassengerId)
+                    .ToList();
+
+                var tookPlace = ride.Status == RideStatus.Active &&
+                    (acceptedIds.Count > 0 || ride.ExternalPassengers.Any());
+
+                if (tookPlace)
+                {
+                    // skip it if the driver completed or cancelled it in the meantime
+                    if (!await _rideRepository.TryChangeStatusAsync(ride.Id, RideStatus.Active, RideStatus.Completed))
+                        continue;
+
+                    await _notificationService.NotifyAsync(
+                        acceptedIds,
+                        NotificationTypes.RideCompleted,
+                        $"Your ride {route} is complete. Rate your driver!",
+                        "/rate-rides",
+                        ride.Id);
+
+                    await _notificationService.NotifyAsync(
+                        new[] { ride.DriverId },
+                        NotificationTypes.RideAutoCompleted,
+                        acceptedIds.Count > 0
+                            ? $"Your ride {route} was marked complete automatically. Rate your passengers!"
+                            : $"Your ride {route} was marked complete automatically.",
+                        acceptedIds.Count > 0 ? "/rate-rides" : "/my-rides",
+                        ride.Id);
+                }
+                else
+                {
+                    if (!await _rideRepository.TryChangeStatusAsync(ride.Id, ride.Status, RideStatus.Cancelled))
+                        continue;
+
+                    // people still waiting for an answer on a ride that never went ahead
+                    var pendingIds = ride.RideRequests
+                        .Where(r => r.Status == RideRequestStatus.Pending)
+                        .Select(r => r.PassengerId);
+
+                    await _notificationService.NotifyAsync(
+                        pendingIds,
+                        NotificationTypes.RideCancelled,
+                        $"The ride {route} expired before your request was accepted",
+                        "/",
+                        ride.Id);
+
+                    await _notificationService.NotifyAsync(
+                        new[] { ride.DriverId },
+                        NotificationTypes.RideAutoCancelled,
+                        ride.Status == RideStatus.Created
+                            ? $"Your ride {route} was cancelled automatically because it was never published"
+                            : $"Your ride {route} was cancelled automatically because no passengers joined",
+                        "/my-rides",
+                        ride.Id);
+                }
+
+                changed++;
+            }
+
+            return changed;
+        }
+
+        // departure times are stored in UTC; reminders show them in North Macedonian time
+        private static readonly TimeZoneInfo LocalTimeZone = FindLocalTimeZone();
+
+        private static TimeZoneInfo FindLocalTimeZone()
+        {
+            foreach (var id in new[] { "Europe/Skopje", "Central European Standard Time" })
+            {
+                try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+                catch (Exception) { /* try the next name */ }
+            }
+
+            return TimeZoneInfo.Utc;
+        }
+
+        public async Task<int> SendDepartureRemindersAsync(TimeSpan before)
+        {
+            var now = DateTime.UtcNow;
+            var rides = await _rideRepository.GetActiveDepartingBetweenAsync(now, now + before);
+            var reminded = 0;
+
+            foreach (var ride in rides)
+            {
+                var departure = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(ride.DepartureTime, DateTimeKind.Utc), LocalTimeZone);
+                var message = $"Reminder: your ride {NotificationService.Route(ride)} leaves at {departure:HH:mm}";
+
+                var passengerIds = ride.RideRequests
+                    .Where(r => r.Status == RideRequestStatus.Accepted)
+                    .Select(r => r.PassengerId);
+
+                // once per person and ride; a passenger accepted later still gets theirs on the next run
+                reminded += await _notificationService.NotifyOnceAsync(
+                    new[] { ride.DriverId }, NotificationTypes.RideReminder, message, "/my-rides", ride.Id);
+
+                reminded += await _notificationService.NotifyOnceAsync(
+                    passengerIds, NotificationTypes.RideReminder, message, "/upcoming-rides", ride.Id);
+            }
+
+            return reminded;
         }
 
         public async Task CancelAsync(Guid rideId, Guid userId)
@@ -775,6 +913,18 @@ namespace RideVasil.Services.Implementations
             ride.Status = RideStatus.Cancelled;
 
             await _rideRepository.UpdateAsync(ride);
+
+            // everyone with an accepted or still-pending request on this ride
+            var passengerIds = (await _rideRequestRepository.GetByRideIdAsync(rideId))
+                .Where(r => r.Status == RideRequestStatus.Accepted || r.Status == RideRequestStatus.Pending)
+                .Select(r => r.PassengerId);
+
+            await _notificationService.NotifyAsync(
+                passengerIds,
+                NotificationTypes.RideCancelled,
+                $"The ride {NotificationService.Route(ride)} was cancelled by the driver",
+                "/",
+                ride.Id);
         }
     }
 }

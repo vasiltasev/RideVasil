@@ -11,6 +11,8 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import RouteMap from "../components/ui/RouteMap";
 import StatusBadge from "../components/ui/StatusBadge";
 import TextField from "../components/ui/TextField";
+import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
+import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
 
 const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
@@ -32,21 +34,35 @@ export default function DriverRides() {
   const [busy, setBusy] = useState(false);
 
   const navigate = useNavigate();
+  const hubConnected = useRideHubConnected();
+  const unreadChats = useUnreadChats();
 
   useEffect(() => {
     fetchRides();
     fetchMe();
   }, []);
 
+  // new chat messages arrive live over SignalR
+  useEffect(() => onRideHub("MessageCreated", addMessage), []);
+
+  // while the live connection is down, refresh the active rides' chats every 4 seconds instead;
+  // when it (re)connects, reload once to catch anything sent while it was down
   useEffect(() => {
-    const interval = setInterval(() => {
+    const refreshChats = () => {
       rides.forEach(r => {
         if (r.status === 1) fetchMessages(r.id);
       });
-    }, 4000);
+    };
+
+    if (hubConnected) {
+      refreshChats();
+      return;
+    }
+
+    const interval = setInterval(refreshChats, 4000);
 
     return () => clearInterval(interval);
-  }, [rides]);
+  }, [rides, hubConnected]);
 
   const fetchRides = async () => {
 
@@ -117,6 +133,16 @@ export default function DriverRides() {
     }
   };
 
+  // add one message to its ride's chat (only for chats shown here, and only once)
+  function addMessage(message) {
+    setMessages(prev => {
+      const list = prev[message.rideId];
+      if (!list || list.some(m => m.id === message.id)) return prev;
+
+      return { ...prev, [message.rideId]: [...list, message] };
+    });
+  }
+
   const sendMessage = async (rideId) => {
 
     const text = texts[rideId];
@@ -124,14 +150,16 @@ export default function DriverRides() {
 
     try {
 
-      await api.post(`/rides/${rideId}/messages`, { text });
+      const res = await api.post(`/rides/${rideId}/messages`, { text });
 
       setTexts(prev => ({
         ...prev,
         [rideId]: ""
       }));
 
-      fetchMessages(rideId);
+      // the backend returns the saved message; older backends return nothing, so reload then
+      if (res.data?.id) addMessage(res.data);
+      else fetchMessages(rideId);
 
     } catch (err) {
       console.error("Send message failed", err);
@@ -656,6 +684,8 @@ export default function DriverRides() {
                     text={texts[ride.id]}
                     onTextChange={(value) => setTexts(prev => ({ ...prev, [ride.id]: value }))}
                     onSend={() => sendMessage(ride.id)}
+                    unreadCount={unreadChats.byRide[ride.id] || 0}
+                    onRead={() => markChatRead(ride.id)}
                   />
                 ) : (
                   <div style={note}>

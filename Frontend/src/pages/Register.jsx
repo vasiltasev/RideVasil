@@ -182,10 +182,9 @@ function Register() {
 
           <p style={terms}>
             By creating an account, you agree to our{" "}
-            {/* not implemented yet */}
-            <button type="button" className="rf-link" style={termsLink}>Terms of service</button>
+            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/terms")}>Terms of service</button>
             {" "}and{" "}
-            <button type="button" className="rf-link" style={termsLink}>Privacy policy</button>.
+            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/privacy")}>Privacy policy</button>.
           </p>
 
         </form>

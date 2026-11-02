@@ -46,6 +46,9 @@ namespace RideVasil.Repositories.Implementations
     int? driverGender,
     string? sortBy,
     string? sortOrder,// NEW
+    int? minSeats,
+    decimal? maxPrice,
+    double? minDriverRating,
     int page,
     int pageSize)
         {
@@ -58,6 +61,9 @@ namespace RideVasil.Repositories.Implementations
 
             // Only rides that haven't departed yet
             query = query.Where(r => r.DepartureTime > DateTime.UtcNow);
+
+            // rides of suspended or deleted accounts are not offered to anyone
+            query = query.Where(r => !r.Driver.IsSuspended && !r.Driver.IsDeleted);
 
             // Status
             if (status.HasValue)
@@ -87,6 +93,20 @@ namespace RideVasil.Repositories.Implementations
             // Driver gender filter
             if (driverGender.HasValue)
                 query = query.Where(r => (int)r.Driver.Gender == driverGender.Value);
+
+            // Minimum seats left
+            if (minSeats.HasValue)
+                query = query.Where(r => r.AvailableSeats >= minSeats.Value);
+
+            // Maximum price per seat
+            if (maxPrice.HasValue)
+                query = query.Where(r => r.PricePerSeat <= maxPrice.Value);
+
+            // Driver's average rating (drivers without ratings are excluded when this filter is used)
+            if (minDriverRating.HasValue)
+                query = query.Where(r => _context.Ratings
+                    .Where(rt => rt.ToUserId == r.DriverId)
+                    .Average(rt => (double?)rt.Score) >= minDriverRating.Value);
 
             // SORTING
             if (!string.IsNullOrEmpty(sortBy))
@@ -180,6 +200,29 @@ namespace RideVasil.Repositories.Implementations
                 .ToListAsync();
         }
 
+        public async Task<List<Ride>> GetUnfinishedDepartedBeforeAsync(DateTime cutoff)
+        {
+            return await _context.Rides
+                .AsNoTracking()
+                .Include(r => r.FromCity)
+                .Include(r => r.ToCity)
+                .Include(r => r.ExternalPassengers)
+                .Include(r => r.RideRequests)
+                .Where(r =>
+                    (r.Status == RideStatus.Created || r.Status == RideStatus.Active) &&
+                    r.DepartureTime < cutoff)
+                .ToListAsync();
+        }
+
+        public async Task<bool> TryChangeStatusAsync(Guid rideId, RideStatus expected, RideStatus newStatus)
+        {
+            var changed = await _context.Rides
+                .Where(r => r.Id == rideId && r.Status == expected)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, newStatus));
+
+            return changed == 1;
+        }
+
         public async Task AddAsync(Ride ride)
         {
             await _context.Rides.AddAsync(ride);
@@ -189,7 +232,30 @@ namespace RideVasil.Repositories.Implementations
         public async Task UpdateAsync(Ride ride)
         {
             _context.Rides.Update(ride);
+
+            // seats change only through atomic updates (accept / cancel / SetAvailableSeatsAsync);
+            // never write them from this copy, which may be older than a seat change made meanwhile
+            _context.Entry(ride).Property(r => r.AvailableSeats).IsModified = false;
+
             await _context.SaveChangesAsync();
+        }
+
+        public async Task SetAvailableSeatsAsync(Guid rideId, int seats)
+        {
+            await _context.Rides
+                .Where(r => r.Id == rideId)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.AvailableSeats, seats));
+        }
+
+        public async Task<List<Ride>> GetActiveDepartingBetweenAsync(DateTime from, DateTime to)
+        {
+            return await _context.Rides
+                .AsNoTracking()
+                .Include(r => r.FromCity)
+                .Include(r => r.ToCity)
+                .Include(r => r.RideRequests)
+                .Where(r => r.Status == RideStatus.Active && r.DepartureTime > from && r.DepartureTime <= to)
+                .ToListAsync();
         }
     }
 }

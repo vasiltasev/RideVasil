@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import InfoPage from "./pages/InfoPage";
 import Home from "./pages/Home";
 
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -18,6 +19,16 @@ import UpcomingRides from "./pages/UpcomingRides";
 
 import PastRides from "./pages/PastRides";
 
+import AdminRoute from "./components/admin/AdminRoute";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminUsers from "./pages/admin/AdminUsers";
+import AdminUserDetail from "./pages/admin/AdminUserDetail";
+import AdminRides from "./pages/admin/AdminRides";
+import AdminRideDetail from "./pages/admin/AdminRideDetail";
+import AdminReviews from "./pages/admin/AdminReviews";
+import AdminAuditLog from "./pages/admin/AdminAuditLog";
+import AdminReports from "./pages/admin/AdminReports";
+
 function App() {
   return (
     <BrowserRouter>
@@ -27,6 +38,12 @@ function App() {
         {/* AUTH */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+
+        {/* PUBLIC INFO PAGES */}
+        <Route path="/terms" element={<InfoPage pageKey="terms" />} />
+        <Route path="/privacy" element={<InfoPage pageKey="privacy" />} />
+        <Route path="/help-safety" element={<InfoPage pageKey="helpSafety" />} />
+        <Route path="/community-guidelines" element={<InfoPage pageKey="communityGuidelines" />} />
 
         {/* HOME */}
         <Route
@@ -116,6 +133,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* ADMIN AREA (admin account only) */}
+        <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+        <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+        <Route path="/admin/users/:userId" element={<AdminRoute><AdminUserDetail /></AdminRoute>} />
+        <Route path="/admin/rides" element={<AdminRoute><AdminRides /></AdminRoute>} />
+        <Route path="/admin/rides/:rideId" element={<AdminRoute><AdminRideDetail /></AdminRoute>} />
+        <Route path="/admin/reviews" element={<AdminRoute><AdminReviews /></AdminRoute>} />
+        <Route path="/admin/reports" element={<AdminRoute><AdminReports /></AdminRoute>} />
+        <Route path="/admin/audit-log" element={<AdminRoute><AdminAuditLog /></AdminRoute>} />
 
         {/* UNKNOWN URLS */}
         <Route path="*" element={<Navigate to="/" replace />} />

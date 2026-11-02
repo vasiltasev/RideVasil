@@ -1,11 +1,12 @@
 import { useNavigate } from "react-router-dom";
+import { logout } from "../api/auth";
 
 // Bottom bar shown on every signed-in page (rendered by ProtectedRoute)
 export default function AppFooter() {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    logout();
     navigate("/login");
   };
 
@@ -14,9 +15,8 @@ export default function AppFooter() {
       <span>Ride Fixer · A better way to go together.</span>
 
       <div style={links}>
-        {/* not implemented yet */}
-        <button type="button" className="rf-link" style={link}>Help &amp; safety</button>
-        <button type="button" className="rf-link" style={link}>Community guidelines</button>
+        <button type="button" className="rf-link" style={link} onClick={() => navigate("/help-safety")}>Help &amp; safety</button>
+        <button type="button" className="rf-link" style={link} onClick={() => navigate("/community-guidelines")}>Community guidelines</button>
         <button type="button" className="rf-link" style={link} onClick={handleLogout}>Log out</button>
       </div>
     </footer>

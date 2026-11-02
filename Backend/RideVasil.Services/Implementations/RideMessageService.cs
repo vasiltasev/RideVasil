@@ -2,21 +2,55 @@
 using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Messages;
 using RideVasil.Services.Exceptions;
+using RideVasil.Services.Interfaces;
 
 public class RideMessageService : IRideMessageService
 {
     private readonly IRideRepository _rideRepository;
     private readonly IRideRequestRepository _rideRequestRepository;
     private readonly IRideMessageRepository _messageRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IRealtimeNotifier _realtimeNotifier;
 
     public RideMessageService(
         IRideRepository rideRepository,
         IRideRequestRepository rideRequestRepository,
-        IRideMessageRepository messageRepository)
+        IRideMessageRepository messageRepository,
+        IUserRepository userRepository,
+        IRealtimeNotifier realtimeNotifier)
     {
+        _userRepository = userRepository;
+        _realtimeNotifier = realtimeNotifier;
         _rideRepository = rideRepository;
         _rideRequestRepository = rideRequestRepository;
         _messageRepository = messageRepository;
+    }
+
+    public async Task<List<UnreadChatResponse>> GetUnreadCounts(Guid userId)
+    {
+        var counts = await _messageRepository.GetUnreadCountsAsync(userId);
+
+        return counts.Select(c => new UnreadChatResponse
+        {
+            RideId = c.RideId,
+            AsDriver = c.AsDriver,
+            Count = c.Count
+        }).ToList();
+    }
+
+    public async Task MarkRead(Guid rideId, Guid userId)
+    {
+        var ride = await _rideRepository.GetByIdAsync(rideId);
+
+        if (ride == null)
+            throw new NotFoundException("Ride not found");
+
+        var passengerIds = await _rideRequestRepository.GetAcceptedPassengerIds(rideId);
+
+        if (ride.DriverId != userId && !passengerIds.Contains(userId))
+            throw new ForbiddenException("You are not part of this ride");
+
+        await _messageRepository.MarkReadAsync(userId, rideId, DateTime.UtcNow);
     }
 
     public async Task<List<MessageResponse>> GetMessages(Guid rideId, Guid userId)
@@ -39,6 +73,7 @@ public class RideMessageService : IRideMessageService
         return messages.Select(m => new MessageResponse
         {
             Id = m.Id,
+            RideId = m.RideId,
             SenderId = m.SenderId,
             SenderName = m.Sender.Name,
             SenderProfilePictureUrl = m.Sender.ProfilePictureUrl,
@@ -47,7 +82,7 @@ public class RideMessageService : IRideMessageService
         }).ToList();
     }
 
-    public async Task SendMessage(Guid rideId, Guid userId, string text)
+    public async Task<MessageResponse> SendMessage(Guid rideId, Guid userId, string text)
     {
         if (string.IsNullOrWhiteSpace(text))
             throw new BadRequestException("Message cannot be empty");
@@ -75,5 +110,31 @@ public class RideMessageService : IRideMessageService
         };
 
         await _messageRepository.AddAsync(message);
+
+        var sender = await _userRepository.GetByIdAsync(userId);
+
+        var response = new MessageResponse
+        {
+            Id = message.Id,
+            RideId = rideId,
+            SenderId = userId,
+            SenderName = sender?.Name ?? "",
+            SenderProfilePictureUrl = sender?.ProfilePictureUrl,
+            Text = message.Text,
+            CreatedAt = message.CreatedAt
+        };
+
+        // push it live to everyone on the ride (driver + accepted passengers, sender included);
+        // if this fails the message is still saved and clients pick it up by polling
+        try
+        {
+            await _realtimeNotifier.MessageCreatedAsync(passengerIds.Append(ride.DriverId), response);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Live message push failed: {ex.Message}");
+        }
+
+        return response;
     }
 }

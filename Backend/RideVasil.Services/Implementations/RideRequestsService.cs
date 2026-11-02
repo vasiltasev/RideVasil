@@ -1,4 +1,5 @@
-﻿using RideVasil.Domain.Enums;
+﻿using Microsoft.EntityFrameworkCore;
+using RideVasil.Domain.Enums;
 using RideVasil.Domain.Models;
 using RideVasil.Repositories.Implementations;
 using RideVasil.Repositories.Interfaces;
@@ -15,13 +16,16 @@ namespace RideVasil.Services.Implementations
         private readonly IRideRepository _rideRepository;
         private readonly IUserRepository _userRepository;
         private readonly IRideRequestRepository _rideRequestRepository;
+        private readonly INotificationService _notificationService;
 
         public RideRequestService(
             IRideRequestRepository requestRepository,
             IRideRequestRepository rideRequestRepository,
             IRideRepository rideRepository,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            INotificationService notificationService)
         {
+            _notificationService = notificationService;
             _requestRepository = requestRepository;
             _rideRepository = rideRepository;
             _userRepository = userRepository;
@@ -56,7 +60,23 @@ namespace RideVasil.Services.Implementations
                 Status = RideRequestStatus.Pending
             };
 
-            await _rideRequestRepository.AddAsync(rideRequest);
+            try
+            {
+                await _rideRequestRepository.AddAsync(rideRequest);
+            }
+            catch (DbUpdateException)
+            {
+                // the same passenger sent two requests at the same moment; the unique index keeps one
+                throw new BadRequestException("Ride already requested");
+            }
+
+            var passenger = await _userRepository.GetByIdAsync(userId);
+            await _notificationService.NotifyAsync(
+                new[] { ride.DriverId },
+                NotificationTypes.RequestReceived,
+                $"{passenger?.Name} {passenger?.LastName} requested a seat on {NotificationService.Route(ride)}",
+                "/my-rides",
+                ride.Id);
         }
 
 
@@ -178,12 +198,21 @@ namespace RideVasil.Services.Implementations
             if (ride.AvailableSeats <= 0)
                 throw new BadRequestException("No seats available");
 
-            rideRequest.Status = RideRequestStatus.Accepted;
-            await _rideRequestRepository.UpdateAsync(rideRequest);
+            // the checks above give quick messages; this one is the real guard against two accepts at once
+            var result = await _rideRequestRepository.TryAcceptAsync(rideRequest.Id, ride.Id);
 
-            ride.AvailableSeats--;
+            if (result == AcceptResult.NotPending)
+                throw new BadRequestException("Ride request already processed");
 
-            await _rideRepository.UpdateAsync(ride);
+            if (result == AcceptResult.NoSeats)
+                throw new BadRequestException("No seats available");
+
+            await _notificationService.NotifyAsync(
+                new[] { rideRequest.PassengerId },
+                NotificationTypes.RequestAccepted,
+                $"{ride.Driver?.Name} accepted your request for {NotificationService.Route(ride)}",
+                "/upcoming-rides",
+                ride.Id);
         }
 
 
@@ -224,16 +253,22 @@ namespace RideVasil.Services.Implementations
                 throw new BadRequestException("Cannot cancel request for cancelled ride");
 
 
-            if (rideRequest.Status == RideRequestStatus.Accepted)
-            {
-                // Restore seat
-                ride.AvailableSeats++;
-                await _rideRepository.UpdateAsync(ride);
-            }
+            var wasAccepted = rideRequest.Status == RideRequestStatus.Accepted;
 
-            rideRequest.Status = RideRequestStatus.Rejected;
+            // cancels the request and, if it was accepted, gives the seat back - in one step
+            if (!await _rideRequestRepository.TryRejectAsync(rideRequest.Id, ride.Id, rideRequest.Status))
+                throw new BadRequestException("This request was just changed. Please refresh and try again.");
 
-            await _rideRequestRepository.UpdateAsync(rideRequest);
+            var passenger = await _userRepository.GetByIdAsync(userId);
+            var name = $"{passenger?.Name} {passenger?.LastName}";
+            await _notificationService.NotifyAsync(
+                new[] { ride.DriverId },
+                wasAccepted ? NotificationTypes.PassengerLeft : NotificationTypes.RequestCancelled,
+                wasAccepted
+                    ? $"{name} left your ride {NotificationService.Route(ride)}"
+                    : $"{name} cancelled their request for {NotificationService.Route(ride)}",
+                "/my-rides",
+                ride.Id);
         }
 
         public async Task CancelByDriverAsync(Guid rideRequestId, Guid userId)
@@ -258,12 +293,15 @@ namespace RideVasil.Services.Implementations
                 throw new BadRequestException("Only accepted requests can be cancelled by driver");
 
            
-            ride.AvailableSeats++;
-            await _rideRepository.UpdateAsync(ride);
+            if (!await _rideRequestRepository.TryRejectAsync(rideRequest.Id, ride.Id, RideRequestStatus.Accepted))
+                throw new BadRequestException("This passenger already left the ride.");
 
-            rideRequest.Status = RideRequestStatus.Rejected;
-
-            await _rideRequestRepository.UpdateAsync(rideRequest);
+            await _notificationService.NotifyAsync(
+                new[] { rideRequest.PassengerId },
+                NotificationTypes.RemovedFromRide,
+                $"You were removed from the ride {NotificationService.Route(ride)}",
+                "/my-requests",
+                ride.Id);
         }
 
         public async Task RejectAsync(Guid rideRequestId, Guid userId)
@@ -285,17 +323,16 @@ namespace RideVasil.Services.Implementations
             if (rideRequest.Status != RideRequestStatus.Pending)
                 throw new BadRequestException("Ride request already processed");
 
-            rideRequest.Status = RideRequestStatus.Rejected;
+            // only while still pending, so a request accepted meanwhile is not rejected without its seat
+            if (!await _rideRequestRepository.TryRejectAsync(rideRequest.Id, ride.Id, RideRequestStatus.Pending))
+                throw new BadRequestException("Ride request already processed");
 
-            await _rideRequestRepository.UpdateAsync(rideRequest);
-
-            if (rideRequest.Status == RideRequestStatus.Accepted)
-            {
-                //Restore seat
-                ride.AvailableSeats++;
-
-                await _rideRepository.UpdateAsync(ride);
-            }
+            await _notificationService.NotifyAsync(
+                new[] { rideRequest.PassengerId },
+                NotificationTypes.RequestDeclined,
+                $"Your request for {NotificationService.Route(ride)} was declined",
+                "/my-requests",
+                ride.Id);
         }
 
     }

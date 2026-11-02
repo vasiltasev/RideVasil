@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import Avatar from "./ui/Avatar";
 import Button from "./ui/Button";
@@ -8,13 +8,37 @@ import TextField from "./ui/TextField";
 const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
+// how long the chat must be on screen before its new messages count as read
+const READ_DELAY_MS = 1200;
+
 // Ride group chat card (Upcoming rides + My posted rides).
 // members: [{ id, name, url }]; your own messages (myId) are shown on the right.
-export default function GroupChat({ members = [], messages = [], myId, text, onTextChange, onSend }) {
+// unreadCount shows an "N new" label; onRead is called once the chat has been on screen for a moment.
+export default function GroupChat({ members = [], messages = [], myId, text, onTextChange, onSend, unreadCount = 0, onRead }) {
+  const cardRef = useRef(null);
+  const inView = useInView(cardRef);
+  const pageVisible = usePageVisible();
+
+  // keep the latest callback without restarting the timer on every render (e.g. while typing)
+  const onReadRef = useRef(onRead);
+  useEffect(() => {
+    onReadRef.current = onRead;
+  });
+
+  useEffect(() => {
+    if (!unreadCount || !inView || !pageVisible) return;
+
+    const timer = setTimeout(() => onReadRef.current?.(), READ_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [unreadCount, inView, pageVisible]);
+
   return (
-    <Card style={chatCard}>
+    <Card ref={cardRef} style={chatCard}>
       <div style={cardTop}>
-        <h2 style={cardTitle}>Group chat</h2>
+        <div style={titleRow}>
+          <h2 style={cardTitle}>Group chat</h2>
+          {unreadCount > 0 && <span style={newBadge}>{unreadCount} new</span>}
+        </div>
         <span style={mutedSmall}>Ride members only</span>
       </div>
 
@@ -47,6 +71,35 @@ export default function GroupChat({ members = [], messages = [], myId, text, onT
       </form>
     </Card>
   );
+}
+
+// true while at least a third of the element is on screen
+function useInView(ref) {
+  // without IntersectionObserver (very old browsers) treat it as always visible
+  const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined");
+
+  useEffect(() => {
+    if (!ref.current || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.33 });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return inView;
+}
+
+// false while the browser tab is in the background
+function usePageVisible() {
+  const [visible, setVisible] = useState(() => !document.hidden);
+
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  return visible;
 }
 
 // scrollable message list that keeps the newest message in view
@@ -87,6 +140,23 @@ const cardTop = {
   justifyContent: "space-between",
   alignItems: "center",
   gap: "12px"
+};
+
+const titleRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px"
+};
+
+const newBadge = {
+  padding: "3px 10px",
+  borderRadius: "100px",
+  background: "var(--rf-coral)",
+  color: "#FFFFFF",
+  fontSize: "12px",
+  fontWeight: 700,
+  lineHeight: 1.4,
+  whiteSpace: "nowrap"
 };
 
 const cardTitle = {

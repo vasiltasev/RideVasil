@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import api from "../api/axios";
+import { logout } from "../api/auth";
 import Navbar from "../components/Navbar";
 import { useNavigate } from "react-router-dom";
 import { Camera, Check, ChevronRight, Lock, LogOut, Mail, Phone, ShieldCheck, Star } from "lucide-react";
@@ -94,7 +95,7 @@ export default function UserProfile() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    logout();
     navigate("/login");
   };
 

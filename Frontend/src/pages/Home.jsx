@@ -36,6 +36,9 @@ function Home() {
 
   const [driverGender, setDriverGender] = useState("");
   const [sort, setSort] = useState("");
+  const [minSeats, setMinSeats] = useState("");
+  const [minRating, setMinRating] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
 
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -110,7 +113,10 @@ function Home() {
     setToSuggestions([]);
   };
 
-  const performSearch = async (targetPage, sortValue = sort, genderValue = driverGender) => {
+  // overrides lets "Reset all filters" search with cleared values before the state updates
+  const performSearch = async (targetPage, overrides = {}) => {
+
+    const f = { sort, driverGender, minSeats, minRating, maxPrice, ...overrides };
 
     setSearchError("");
 
@@ -131,14 +137,23 @@ function Home() {
         PageSize: 10
       };
 
-      if (genderValue !== "")
-        params.DriverGender = parseInt(genderValue);
+      if (f.driverGender !== "")
+        params.DriverGender = parseInt(f.driverGender);
 
-      if (sortValue) {
-        const [sortBy, sortOrder] = sortValue.split(":");
+      if (f.sort) {
+        const [sortBy, sortOrder] = f.sort.split(":");
         params.SortBy = sortBy;
         params.SortOrder = sortOrder;
       }
+
+      if (f.minSeats !== "")
+        params.MinSeats = parseInt(f.minSeats);
+
+      if (f.minRating !== "")
+        params.MinDriverRating = parseFloat(f.minRating);
+
+      if (f.maxPrice !== "" && Number(f.maxPrice) > 0)
+        params.MaxPrice = Number(f.maxPrice);
 
       const res = await api.get("/rides/search", { params });
 
@@ -150,7 +165,7 @@ function Home() {
     } catch (err) {
 
       console.error("SEARCH ERROR:", err);
-      setSearchError("Failed to search rides. Please try again.");
+      setSearchError(err.response?.data?.message || "Failed to search rides. Please try again.");
 
     } finally {
 
@@ -165,10 +180,15 @@ function Home() {
 
   const resetFilters = () => {
 
+    const cleared = { sort: "", driverGender: "", minSeats: "", minRating: "", maxPrice: "" };
+
     setSort("");
     setDriverGender("");
+    setMinSeats("");
+    setMinRating("");
+    setMaxPrice("");
 
-    if (hasSearched) performSearch(1, "", "");
+    if (hasSearched) performSearch(1, cleared);
   };
 
   const changePage = (newPage) => {
@@ -347,22 +367,31 @@ function Home() {
                 <option value="1">Female driver</option>
               </TextField>
 
-              {/* not supported by the backend search yet */}
-              <TextField as="select" label="Minimum seats · coming soon" disabled>
-                <option>Any</option>
+              <TextField as="select" label="Minimum seats" value={minSeats} onChange={(e) => setMinSeats(e.target.value)}>
+                <option value="">Any</option>
+                <option value="1">1 or more</option>
+                <option value="2">2 or more</option>
+                <option value="3">3 or more</option>
+                <option value="4">4 or more</option>
               </TextField>
 
-              <TextField as="select" label="Vehicle · coming soon" disabled>
-                <option>All cars</option>
-              </TextField>
-
-              <TextField as="select" label="Driver rating · coming soon" disabled>
-                <option>Any rating</option>
+              <TextField as="select" label="Driver rating" value={minRating} onChange={(e) => setMinRating(e.target.value)}>
+                <option value="">Any rating</option>
+                <option value="3">3★ and up</option>
+                <option value="4">4★ and up</option>
+                <option value="4.5">4.5★ and up</option>
               </TextField>
 
               <div style={divider} />
 
-              <TextField label="Maximum price per seat · coming soon" placeholder="No limit" disabled />
+              <TextField
+                label="Maximum price per seat"
+                type="number"
+                min="1"
+                placeholder="No limit"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+              />
 
               <Button variant="secondary" fullWidth onClick={handleSearch} disabled={loading}>
                 Apply filters

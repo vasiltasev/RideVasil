@@ -17,6 +17,12 @@ public interface IRideService
 
     Task CancelAsync(Guid rideId, Guid userId);
 
+    // completes / cancels rides whose departure was more than "grace" ago; returns how many changed
+    Task<int> FinishDepartedRidesAsync(TimeSpan grace);
+
+    // reminds the driver and accepted passengers of rides leaving within "before"; returns how many people were reminded
+    Task<int> SendDepartureRemindersAsync(TimeSpan before);
+
     Task UpdateSeatsAsync(Guid rideId, int newSeats, Guid userId);
 
     Task<List<RideResponse>> GetByDriverAsync(Guid driverId);
