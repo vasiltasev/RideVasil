@@ -44,6 +44,7 @@ function Home() {
   const [minSeats, setMinSeats] = useState("");
   const [minRating, setMinRating] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+  const [hideFull, setHideFull] = useState(false);
 
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -130,7 +131,7 @@ function Home() {
   // overrides lets "Reset all filters" search with cleared values before the state updates
   const performSearch = async (targetPage, overrides = {}) => {
 
-    const f = { sort, driverGender, minSeats, minRating, maxPrice, ...overrides };
+    const f = { sort, driverGender, minSeats, minRating, maxPrice, hideFull, ...overrides };
 
     setSearchError("");
 
@@ -162,6 +163,8 @@ function Home() {
 
       if (f.minSeats !== "")
         params.MinSeats = parseInt(f.minSeats);
+      else if (f.hideFull)
+        params.MinSeats = 1; // only rides with at least one free seat
 
       if (f.minRating !== "")
         params.MinDriverRating = parseFloat(f.minRating);
@@ -195,13 +198,14 @@ function Home() {
 
   const resetFilters = () => {
 
-    const cleared = { sort: "", driverGender: "", minSeats: "", minRating: "", maxPrice: "" };
+    const cleared = { sort: "", driverGender: "", minSeats: "", minRating: "", maxPrice: "", hideFull: false };
 
     setSort("");
     setDriverGender("");
     setMinSeats("");
     setMinRating("");
     setMaxPrice("");
+    setHideFull(false);
 
     if (hasSearched) performSearch(1, cleared);
   };
@@ -399,6 +403,20 @@ function Home() {
                 <option value="0">Male driver</option>
                 <option value="1">Female driver</option>
               </TextField>
+
+              <label style={checkRow}>
+                <input
+                  type="checkbox"
+                  checked={hideFull}
+                  onChange={(e) => {
+                    setHideFull(e.target.checked);
+                    // applies right away, like a quick toggle
+                    if (hasSearched) performSearch(1, { hideFull: e.target.checked });
+                  }}
+                  style={checkbox}
+                />
+                Hide full rides
+              </label>
 
               <TextField as="select" label="Minimum seats" value={minSeats} onChange={(e) => setMinSeats(e.target.value)}>
                 <option value="">Any</option>
@@ -678,6 +696,24 @@ export default function HomePage() {
 
 
 /* PAGE */
+
+const checkRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px",
+  fontSize: "14px",
+  fontWeight: 700,
+  color: "var(--rf-text)",
+  cursor: "pointer"
+};
+
+const checkbox = {
+  width: "17px",
+  height: "17px",
+  margin: 0,
+  accentColor: "var(--rf-coral)",
+  cursor: "pointer"
+};
 
 const background = {
   minHeight: "100%",

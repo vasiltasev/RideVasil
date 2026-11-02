@@ -40,6 +40,13 @@ function UpcomingRides() {
   // new chat messages arrive live over SignalR
   useEffect(() => onRideHub("MessageCreated", addMessage), []);
 
+  // a message deleted by the admin disappears right away
+  useEffect(() => onRideHub("MessageDeleted", ({ rideId, messageId }) => {
+    setMessages(prev => (prev[rideId]
+      ? { ...prev, [rideId]: prev[rideId].filter(m => m.id !== messageId) }
+      : prev));
+  }), []);
+
   // while the live connection is down, refresh each ride's chat every 4 seconds instead;
   // when it (re)connects, reload once to catch anything sent while it was down
   useEffect(() => {

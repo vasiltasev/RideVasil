@@ -12,7 +12,7 @@ import RouteMap from "../components/ui/RouteMap";
 import StatusBadge from "../components/ui/StatusBadge";
 import TextField from "../components/ui/TextField";
 import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
-import { LIMITS, externalPassengersErrors, firstError, freeSeatsError, rideDetailsErrors } from "../utils/validation";
+import { LIMITS, carLabel, externalPassengersErrors, firstError, freeSeatsError, rideDetailsErrors } from "../utils/validation";
 import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
 
 const API_HOST = "https://localhost:7261";
@@ -40,6 +40,13 @@ export default function DriverRides() {
   const hubConnected = useRideHubConnected();
   const unreadChats = useUnreadChats();
 
+  // Profile -> My cars, for "Use a saved car"
+  const [cars, setCars] = useState([]);
+
+  useEffect(() => {
+    api.get("/cars").then(res => setCars(res.data || [])).catch(() => setCars([]));
+  }, []);
+
   useEffect(() => {
     fetchRides();
     fetchMe();
@@ -47,6 +54,13 @@ export default function DriverRides() {
 
   // new chat messages arrive live over SignalR
   useEffect(() => onRideHub("MessageCreated", addMessage), []);
+
+  // a message deleted by the admin disappears right away
+  useEffect(() => onRideHub("MessageDeleted", ({ rideId, messageId }) => {
+    setMessages(prev => (prev[rideId]
+      ? { ...prev, [rideId]: prev[rideId].filter(m => m.id !== messageId) }
+      : prev));
+  }), []);
 
   // while the live connection is down, refresh the active rides' chats every 4 seconds instead;
   // when it (re)connects, reload once to catch anything sent while it was down
@@ -263,6 +277,17 @@ export default function DriverRides() {
 
     });
 
+  };
+
+  // fills the vehicle fields from a saved car (still saved with "Save ride info")
+  const applySavedCar = (rideId, carId) => {
+    const car = cars.find(c => c.id === carId);
+    if (!car) return;
+    handleRideFieldChange(rideId, "carMake", car.make);
+    handleRideFieldChange(rideId, "carModel", car.model);
+    handleRideFieldChange(rideId, "carYear", String(car.year));
+    handleRideFieldChange(rideId, "carColor", car.color);
+    handleRideFieldChange(rideId, "licensePlate", car.licensePlate);
   };
 
   const saveDriverUpdate = async (ride) => {
@@ -621,6 +646,13 @@ export default function DriverRides() {
                 {/* VEHICLE & RIDE DETAILS */}
                 <Card>
                   <h2 style={cardTitle}>Vehicle &amp; ride details</h2>
+
+                  {cars.length > 0 && (
+                    <TextField as="select" label="Use a saved car" value="" onChange={(e) => applySavedCar(ride.id, e.target.value)}>
+                      <option value="">Choose a saved car…</option>
+                      {cars.map(c => <option key={c.id} value={c.id}>{carLabel(c)}</option>)}
+                    </TextField>
+                  )}
 
                   <div className="rf-field-row" style={row}>
                     <TextField label="Car make" maxLength={LIMITS.carTextMax} error={rideFieldErrors[ride.id]?.carMake} value={edit.carMake ?? ride.carMake ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carMake", e.target.value)} />

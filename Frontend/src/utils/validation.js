@@ -165,6 +165,25 @@ export function externalPassengersErrors(list) {
   return errors;
 }
 
+// a car's details (saved cars in Profile, and the car on a ride)
+export function carErrors(f) {
+  return {
+    carMake: carTextError(f.carMake, "Car make"),
+    carModel: carTextError(f.carModel, "Car model"),
+    carYear: carYearError(f.carYear),
+    licensePlate: plateError(f.licensePlate),
+    carColor: carTextError(f.carColor, "Car color", LIMITS.carColorMax)
+  };
+}
+
+export const MAX_SAVED_CARS = 5;
+
+// "Volkswagen Golf · 2019 · SK 1234 AB"
+export const carLabel = (c) => `${c.make} ${c.model} · ${c.year} · ${c.licensePlate}`;
+
+// compares plates the way the backend stores them (capitals, single spaces)
+export const samePlate = (a, b) => clean(a).toUpperCase() === clean(b).toUpperCase();
+
 // the car + price + notes part, shared by "create ride" and the driver's "edit ride" form
 export function rideDetailsErrors(f) {
   return {

@@ -5,6 +5,7 @@ import api, { getFreshAccessToken } from "../api/axios";
 // One shared SignalR connection to the backend's /hubs/ride.
 // The server pushes:
 //   "MessageCreated"       (message) - a new chat message in one of your rides
+//   "MessageDeleted"       ({ rideId, messageId }) - the admin deleted a chat message
 //   "NotificationsChanged" ()        - your notifications changed, reload the bell
 // Pages keep their old polling as a fallback and only pause it while this is connected.
 

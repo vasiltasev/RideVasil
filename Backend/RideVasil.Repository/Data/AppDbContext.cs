@@ -39,6 +39,8 @@ namespace RideVasil.Repositories.Data
 
         public DbSet<WaitlistEntry> WaitlistEntries { get; set; }
 
+        public DbSet<SavedCar> SavedCars { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -56,6 +58,21 @@ namespace RideVasil.Repositories.Data
 
                 // the bell asks for "my unread notifications" every few seconds
                 n.HasIndex(x => new { x.UserId, x.IsRead });
+            });
+
+            modelBuilder.Entity<SavedCar>(c =>
+            {
+                c.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+
+                c.Property(x => x.Make).HasMaxLength(30);
+                c.Property(x => x.Model).HasMaxLength(30);
+                c.Property(x => x.Color).HasMaxLength(20);
+                c.Property(x => x.LicensePlate).HasMaxLength(12);
+
+                c.HasIndex(x => x.UserId);
+
+                // at most one default car per user
+                c.HasIndex(x => x.UserId, "IX_SavedCars_UserId_Default").IsUnique().HasFilter("\"IsDefault\" = true");
             });
 
             modelBuilder.Entity<WaitlistEntry>(w =>

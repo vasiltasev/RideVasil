@@ -11,6 +11,7 @@ import StarRating from "../components/ui/StarRating";
 import TextField from "../components/ui/TextField";
 import { LIMITS, passwordError } from "../utils/validation";
 import BlockedUsersCard from "../components/BlockedUsersCard";
+import MyCarsCard from "../components/MyCarsCard";
 import DeleteAccountCard from "../components/DeleteAccountCard";
 
 const API_HOST = "https://localhost:7261";
@@ -220,6 +221,8 @@ export default function UserProfile() {
                   <span>Your rating is the average of every rating you have received on Ride Fixer, from your rides as a driver and as a passenger.</span>
                 </div>
               </Card>
+
+              <MyCarsCard />
 
             </div>
 

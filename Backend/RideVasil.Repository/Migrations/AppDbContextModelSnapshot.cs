@@ -377,6 +377,55 @@ namespace RideVasil.Repositories.Migrations
                     b.ToTable("RideRequests");
                 });
 
+            modelBuilder.Entity("RideVasil.Domain.Models.SavedCar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LicensePlate")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_SavedCars_UserId_Default")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\" = true");
+
+                    b.ToTable("SavedCars");
+                });
+
             modelBuilder.Entity("RideVasil.Domain.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -695,6 +744,17 @@ namespace RideVasil.Repositories.Migrations
                     b.Navigation("Passenger");
 
                     b.Navigation("Ride");
+                });
+
+            modelBuilder.Entity("RideVasil.Domain.Models.SavedCar", b =>
+                {
+                    b.HasOne("RideVasil.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("RideVasil.Domain.Models.UserBlock", b =>

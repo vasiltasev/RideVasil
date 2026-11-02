@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../api/axios";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, CarFront, CircleDot, MapPin, MessageCircle, Plus, ShieldCheck, Users } from "lucide-react";
@@ -8,7 +8,7 @@ import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
 import RouteMap from "../components/ui/RouteMap";
 import TextField from "../components/ui/TextField";
-import { LIMITS, departureDateLimits, departureError, externalPassengersErrors, firstError, rideDetailsErrors, seatsError } from "../utils/validation";
+import { LIMITS, MAX_SAVED_CARS, carLabel, departureDateLimits, departureError, externalPassengersErrors, firstError, rideDetailsErrors, samePlate, seatsError } from "../utils/validation";
 
 const dateLimits = departureDateLimits();
 
@@ -32,6 +32,34 @@ const CreateRide = () => {
   });
 
   const [externalPassengers, setExternalPassengers] = useState([]);
+
+  // Profile -> My cars; carChoice is a saved car id or "manual"
+  const [cars, setCars] = useState(null);
+  const [carChoice, setCarChoice] = useState("manual");
+  const [saveCar, setSaveCar] = useState(false);
+
+  // start with the default car filled in (the fields stay editable for this ride)
+  useEffect(() => {
+    api.get("/cars")
+      .then(res => {
+        const list = res.data || [];
+        setCars(list);
+        const def = list.find(c => c.isDefault);
+        if (def) {
+          setCarChoice(def.id);
+          setForm(prev => ({ ...prev, carMake: def.make, carModel: def.model, carYear: String(def.year), carColor: def.color, licensePlate: def.licensePlate }));
+        }
+      })
+      .catch(() => setCars([]));
+  }, []);
+
+  const chooseCar = (value) => {
+    setCarChoice(value);
+    const car = cars?.find(c => c.id === value);
+    if (!car) return; // "Enter a car manually" keeps whatever is typed
+    setForm(prev => ({ ...prev, carMake: car.make, carModel: car.model, carYear: String(car.year), carColor: car.color, licensePlate: car.licensePlate }));
+    setFieldErrors(prev => ({ ...prev, carMake: "", carModel: "", carYear: "", carColor: "", licensePlate: "" }));
+  };
 
   const [fromCityInput, setFromCityInput] = useState("");
   const [toCityInput, setToCityInput] = useState("");
@@ -127,6 +155,13 @@ const CreateRide = () => {
       return;
     }
 
+    // "Save this car to my profile" (only for a car entered by hand)
+    const wantsToSaveCar = saveCar && carChoice === "manual";
+    if (wantsToSaveCar && cars?.some(c => samePlate(c.licensePlate, form.licensePlate))) {
+      setError("You already saved a car with this license plate. Pick it from the list instead.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -146,6 +181,15 @@ const CreateRide = () => {
 
         externalPassengers
       });
+
+      if (wantsToSaveCar) {
+        try {
+          await api.post("/cars", { make: form.carMake, model: form.carModel, year: Number(form.carYear), color: form.carColor, licensePlate: form.licensePlate, isDefault: false });
+        } catch (carErr) {
+          // the ride is created either way; the car just isn't added to My cars
+          console.error("SAVE CAR ERROR", carErr);
+        }
+      }
 
       navigate("/my-rides");
     } catch (err) {
@@ -261,6 +305,17 @@ const CreateRide = () => {
                 <span style={stepLabel}>02 / YOUR WHEELS</span>
               </div>
 
+              {cars?.length > 0 ? (
+                <TextField as="select" label="Car" value={carChoice} onChange={(e) => chooseCar(e.target.value)}>
+                  {cars.map(c => (
+                    <option key={c.id} value={c.id}>{carLabel(c)}{c.isDefault ? " (default)" : ""}</option>
+                  ))}
+                  <option value="manual">Enter a car manually</option>
+                </TextField>
+              ) : cars && (
+                <p style={helperText}>Tip: save your cars in Profile → My cars to pick them here next time.</p>
+              )}
+
               <div className="rf-field-row" style={row}>
                 <TextField label="Car make" name="carMake" maxLength={LIMITS.carTextMax} placeholder="e.g. Volkswagen" value={form.carMake} onChange={handleChange} required error={fieldErrors.carMake} />
                 <TextField label="Car model" name="carModel" maxLength={LIMITS.carTextMax} placeholder="e.g. Golf" value={form.carModel} onChange={handleChange} required error={fieldErrors.carModel} />
@@ -272,6 +327,21 @@ const CreateRide = () => {
               </div>
 
               <TextField label="License plate" icon={CarFront} name="licensePlate" maxLength={LIMITS.plateMax} placeholder="e.g. SK 1234 AB" value={form.licensePlate} onChange={handleChange} required error={fieldErrors.licensePlate} />
+
+              {carChoice === "manual" && cars && (
+                <label style={saveCarRow}>
+                  <input
+                    type="checkbox"
+                    checked={saveCar}
+                    disabled={cars.length >= MAX_SAVED_CARS}
+                    onChange={(e) => setSaveCar(e.target.checked)}
+                    style={saveCarBox}
+                  />
+                  {cars.length >= MAX_SAVED_CARS
+                    ? `Save this car to my profile (you already have the maximum of ${MAX_SAVED_CARS})`
+                    : "Save this car to my profile"}
+                </label>
+              )}
             </Card>
 
             <Card>
@@ -509,6 +579,24 @@ const textarea = {
   fontSize: "14px",
   lineHeight: 1.45,
   color: "var(--rf-text)"
+};
+
+const saveCarRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: "10px",
+  fontSize: "14px",
+  fontWeight: 700,
+  color: "var(--rf-text)",
+  cursor: "pointer"
+};
+
+const saveCarBox = {
+  width: "17px",
+  height: "17px",
+  margin: 0,
+  accentColor: "var(--rf-coral)",
+  cursor: "pointer"
 };
 
 const helperText = {

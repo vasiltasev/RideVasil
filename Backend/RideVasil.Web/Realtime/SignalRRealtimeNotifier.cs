@@ -19,6 +19,11 @@ namespace RideVasil.Web.Realtime
             return _hub.Clients.Users(ToUserIds(userIds)).SendAsync("MessageCreated", message);
         }
 
+        public Task MessageDeletedAsync(IEnumerable<Guid> userIds, Guid rideId, Guid messageId)
+        {
+            return _hub.Clients.Users(ToUserIds(userIds)).SendAsync("MessageDeleted", new { rideId, messageId });
+        }
+
         public Task NotificationsChangedAsync(IEnumerable<Guid> userIds)
         {
             return _hub.Clients.Users(ToUserIds(userIds)).SendAsync("NotificationsChanged");

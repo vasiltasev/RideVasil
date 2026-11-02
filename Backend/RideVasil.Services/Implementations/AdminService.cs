@@ -39,6 +39,7 @@ namespace RideVasil.Services.Implementations
         private readonly INotificationService _notificationService;
         private readonly IAccountClosureService _accountClosureService;
         private readonly IWaitlistService _waitlistService;
+        private readonly IRealtimeNotifier _realtimeNotifier;
 
         public AdminService(
             IAdminRepository adminRepository,
@@ -48,8 +49,10 @@ namespace RideVasil.Services.Implementations
             IRefreshTokenRepository refreshTokenRepository,
             INotificationService notificationService,
             IAccountClosureService accountClosureService,
-            IWaitlistService waitlistService)
+            IWaitlistService waitlistService,
+            IRealtimeNotifier realtimeNotifier)
         {
+            _realtimeNotifier = realtimeNotifier;
             _accountClosureService = accountClosureService;
             _waitlistService = waitlistService;
             _adminRepository = adminRepository;
@@ -436,6 +439,21 @@ namespace RideVasil.Services.Implementations
             var message = await _adminRepository.GetMessageAsync(messageId) ?? throw new NotFoundException("Message not found");
 
             await _adminRepository.DeleteMessageAsync(messageId);
+
+            // remove it from everyone's open chat right away (otherwise it stays until they reload)
+            try
+            {
+                var ride = await _rideRepository.GetByIdAsync(message.RideId);
+                if (ride != null)
+                {
+                    var members = (await _rideRequestRepository.GetAcceptedPassengerIds(message.RideId)).Append(ride.DriverId);
+                    await _realtimeNotifier.MessageDeletedAsync(members, message.RideId, messageId);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Live message delete push failed: {ex.Message}");
+            }
 
             var preview = message.Text.Length > 120 ? message.Text[..120] + "…" : message.Text;
             await AuditAsync(adminId, AdminActions.DeleteMessage, "Message", messageId,

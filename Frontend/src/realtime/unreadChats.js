@@ -71,7 +71,10 @@ function subscribe(listener) {
   // first subscriber: load the counts and start listening
   if (listeners.size === 1) {
     refreshUnreadChats();
-    stopListening = onRideHub("MessageCreated", scheduleRefresh);
+    const stopCreated = onRideHub("MessageCreated", scheduleRefresh);
+    // a deleted message may have been one of the unread ones
+    const stopDeleted = onRideHub("MessageDeleted", scheduleRefresh);
+    stopListening = () => { stopCreated(); stopDeleted(); };
     fallbackTimer = setInterval(refreshUnreadChats, FALLBACK_REFRESH_MS);
   }
 

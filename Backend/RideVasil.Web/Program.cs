@@ -115,12 +115,14 @@ builder.Services.AddScoped<IUserReportRepository, UserReportRepository>();
 builder.Services.AddScoped<IUserBlockRepository, UserBlockRepository>();
 builder.Services.AddScoped<IRideAlertRepository, RideAlertRepository>();
 builder.Services.AddScoped<IWaitlistRepository, WaitlistRepository>();
+builder.Services.AddScoped<ISavedCarRepository, SavedCarRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IBlockService, BlockService>();
 builder.Services.AddScoped<IRideAlertService, RideAlertService>();
 builder.Services.AddScoped<IWaitlistService, WaitlistService>();
+builder.Services.AddScoped<ISavedCarService, SavedCarService>();
 builder.Services.AddScoped<IAccountClosureService, AccountClosureService>();
 
 // live chat messages + notification pings over /hubs/ride
