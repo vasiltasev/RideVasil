@@ -14,6 +14,9 @@ public interface IUserService
 
     // creates the admin account at startup if it doesn't exist; returns a line for the log
     Task<string> EnsureAdminAccountAsync(string email, string password);
+
+    // closes the user's own account after checking the password; returns the old photo URL
+    Task<string?> DeleteMyAccountAsync(Guid userId, string password);
     Task<UserResponse> GetByIdAsync(Guid id);
     Task<UserResponse> GetByEmailAsync(string email);
 

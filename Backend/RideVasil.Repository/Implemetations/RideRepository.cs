@@ -50,7 +50,8 @@ namespace RideVasil.Repositories.Implementations
     decimal? maxPrice,
     double? minDriverRating,
     int page,
-    int pageSize)
+    int pageSize,
+    Guid? viewerId = null)
         {
             var query = _context.Rides
                 .Include(r => r.FromCity)
@@ -64,6 +65,17 @@ namespace RideVasil.Repositories.Implementations
 
             // rides of suspended or deleted accounts are not offered to anyone
             query = query.Where(r => !r.Driver.IsSuspended && !r.Driver.IsDeleted);
+
+            // blocks work both ways: hide rides whose driver or accepted passengers have a block with the searcher
+            if (viewerId.HasValue)
+            {
+                var viewer = viewerId.Value;
+                query = query.Where(r => !_context.UserBlocks.Any(b =>
+                    (b.BlockerId == viewer && (b.BlockedId == r.DriverId ||
+                        r.RideRequests.Any(rr => rr.PassengerId == b.BlockedId && rr.Status == RideRequestStatus.Accepted))) ||
+                    (b.BlockedId == viewer && (b.BlockerId == r.DriverId ||
+                        r.RideRequests.Any(rr => rr.PassengerId == b.BlockerId && rr.Status == RideRequestStatus.Accepted)))));
+            }
 
             // Status
             if (status.HasValue)

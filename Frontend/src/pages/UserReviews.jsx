@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Flag, HeartHandshake, Search, Star } from "lucide-react";
+import { Ban, Flag, HeartHandshake, Search, Star } from "lucide-react";
 import api from "../api/axios";
 import Navbar from "../components/Navbar";
 import Avatar from "../components/ui/Avatar";
@@ -8,6 +8,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StarRating from "../components/ui/StarRating";
 import ReportUserDialog from "../components/ReportUserDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 
 const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
@@ -22,6 +23,10 @@ function UserReviews() {
   const [profileFor, setProfileFor] = useState({ userId: null, data: null, notFound: false });
   const [me, setMe] = useState(null);
   const [reporting, setReporting] = useState(false);
+  const [blockedIds, setBlockedIds] = useState(null); // ids of people I blocked
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
+  const [blockMessage, setBlockMessage] = useState("");
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -55,10 +60,48 @@ function UserReviews() {
       }
     };
 
+    const fetchBlocks = async () => {
+      try {
+        const res = await api.get("/blocks");
+        setBlockedIds((res.data || []).map(b => b.userId));
+      } catch (err) {
+        console.error("BLOCKS ERROR", err);
+      }
+    };
+
     fetchProfile();
     fetchReviews();
     fetchMe();
+    fetchBlocks();
   }, [userId]);
+
+  const block = async () => {
+    setBlockBusy(true);
+    try {
+      await api.post(`/blocks/${userId}`);
+      setBlockedIds(prev => [...(prev || []), userId]);
+      setBlockMessage("Blocked. You won’t see each other’s rides.");
+      setConfirmBlock(false);
+    } catch (err) {
+      setBlockMessage(err.response?.data?.message || "Could not block. Please try again.");
+      setConfirmBlock(false);
+    } finally {
+      setBlockBusy(false);
+    }
+  };
+
+  const unblock = async () => {
+    setBlockBusy(true);
+    try {
+      await api.delete(`/blocks/${userId}`);
+      setBlockedIds(prev => (prev || []).filter(id => id !== userId));
+      setBlockMessage("Unblocked.");
+    } catch {
+      setBlockMessage("Could not unblock. Please try again.");
+    } finally {
+      setBlockBusy(false);
+    }
+  };
 
   const profile = profileFor.userId === userId ? profileFor.data : null;
   const notFound = profileFor.userId === userId && profileFor.notFound;
@@ -69,6 +112,7 @@ function UserReviews() {
   const hasRating = profile && profile.totalRatings > 0;
   // not on your own page, and closed accounts can't be reported
   const canReport = me && profile && !isMe && !profile.isDeleted;
+  const isBlocked = blockedIds?.includes(userId);
 
   return (
     <div style={background}>
@@ -185,10 +229,25 @@ function UserReviews() {
                 </div>
 
                 {canReport && (
-                  <button type="button" className="rf-link" style={reportLink} onClick={() => setReporting(true)}>
-                    <Flag size={15} strokeWidth={1.75} /> Report {profile.name}
-                  </button>
+                  <div style={safetyLinks}>
+                    {blockedIds !== null && (
+                      <button
+                        type="button"
+                        className="rf-link"
+                        style={reportLink}
+                        disabled={blockBusy}
+                        onClick={() => { setBlockMessage(""); if (isBlocked) unblock(); else setConfirmBlock(true); }}
+                      >
+                        <Ban size={15} strokeWidth={1.75} /> {isBlocked ? `Unblock ${profile.name}` : `Block ${profile.name}`}
+                      </button>
+                    )}
+                    <button type="button" className="rf-link" style={reportLink} onClick={() => setReporting(true)}>
+                      <Flag size={15} strokeWidth={1.75} /> Report {profile.name}
+                    </button>
+                  </div>
                 )}
+
+                {blockMessage && <p role="status" style={mutedSmall}>{blockMessage}</p>}
               </div>
 
             </div>
@@ -196,6 +255,17 @@ function UserReviews() {
         )}
 
       </div>
+
+      <ConfirmDialog
+        open={confirmBlock && !!profile}
+        title={`Block ${profile?.name ?? ""}?`}
+        description={`You won’t see each other’s rides in search, and you can’t end up in the same ride. Rides you already share aren’t affected. ${profile?.name ?? ""} won’t be told.`}
+        confirmLabel="Block"
+        confirmVariant="danger"
+        busy={blockBusy}
+        onConfirm={block}
+        onCancel={() => setConfirmBlock(false)}
+      />
 
       {reporting && profile && (
         <ReportUserDialog userId={profile.id} userName={profile.name} onClose={() => setReporting(false)} />
@@ -208,6 +278,12 @@ export default UserReviews;
 
 
 /* PAGE */
+
+const safetyLinks = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "20px"
+};
 
 const reportLink = {
   alignSelf: "flex-start",

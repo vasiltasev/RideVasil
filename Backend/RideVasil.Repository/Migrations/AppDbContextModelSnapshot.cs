@@ -400,6 +400,24 @@ namespace RideVasil.Repositories.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("RideVasil.Domain.Models.UserBlock", b =>
+                {
+                    b.Property<Guid>("BlockerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BlockedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BlockerId", "BlockedId");
+
+                    b.HasIndex("BlockedId");
+
+                    b.ToTable("UserBlocks");
+                });
+
             modelBuilder.Entity("RideVasil.Domain.Models.UserReport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -597,6 +615,25 @@ namespace RideVasil.Repositories.Migrations
                     b.Navigation("Passenger");
 
                     b.Navigation("Ride");
+                });
+
+            modelBuilder.Entity("RideVasil.Domain.Models.UserBlock", b =>
+                {
+                    b.HasOne("RideVasil.Domain.Models.User", "Blocked")
+                        .WithMany()
+                        .HasForeignKey("BlockedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RideVasil.Domain.Models.User", "Blocker")
+                        .WithMany()
+                        .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Blocked");
+
+                    b.Navigation("Blocker");
                 });
 
             modelBuilder.Entity("RideVasil.Domain.Models.UserReport", b =>

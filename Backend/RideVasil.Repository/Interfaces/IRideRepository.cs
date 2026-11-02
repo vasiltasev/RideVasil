@@ -15,7 +15,8 @@ namespace RideVasil.Repositories.Interfaces
         decimal? maxPrice,
         double? minDriverRating,
         int page,
-        int pageSize);
+        int pageSize,
+        Guid? viewerId = null);
         Task AddAsync(Ride ride);
         Task UpdateAsync(Ride ride);
 

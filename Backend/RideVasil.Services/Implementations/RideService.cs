@@ -366,7 +366,8 @@ namespace RideVasil.Services.Implementations
                 request.MaxPrice,
                 request.MinDriverRating,
                 request.Page,
-                request.PageSize);
+                request.PageSize,
+                userId);
 
             var responses = new List<RideResponse>();
 

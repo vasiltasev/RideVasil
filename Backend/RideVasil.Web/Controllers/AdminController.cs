@@ -73,7 +73,7 @@ namespace RideVasil.Web.Controllers
         public async Task<IActionResult> DeleteUser(Guid userId, [FromQuery] string? reason)
         {
             var oldPicture = await _adminService.DeleteUserAsync(AdminId, userId, reason);
-            DeleteUploadedFile(oldPicture);
+            UploadedFiles.DeleteProfilePicture(_environment, oldPicture);
             return NoContent();
         }
 
@@ -146,17 +146,5 @@ namespace RideVasil.Web.Controllers
             return NoContent();
         }
 
-        // removes an old profile picture from wwwroot/uploads (only files inside that folder)
-        private void DeleteUploadedFile(string? url)
-        {
-            if (string.IsNullOrEmpty(url) || !url.StartsWith("/uploads/"))
-                return;
-
-            var uploads = Path.GetFullPath(Path.Combine(_environment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads"));
-            var file = Path.GetFullPath(Path.Combine(uploads, Path.GetFileName(url)));
-
-            if (file.StartsWith(uploads + Path.DirectorySeparatorChar) && System.IO.File.Exists(file))
-                System.IO.File.Delete(file);
-        }
     }
 }

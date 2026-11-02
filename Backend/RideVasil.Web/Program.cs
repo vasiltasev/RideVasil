@@ -79,9 +79,12 @@ builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IAdminRepository, AdminRepository>();
 builder.Services.AddScoped<IUserReportRepository, UserReportRepository>();
+builder.Services.AddScoped<IUserBlockRepository, UserBlockRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IBlockService, BlockService>();
+builder.Services.AddScoped<IAccountClosureService, AccountClosureService>();
 
 // live chat messages + notification pings over /hubs/ride
 builder.Services.AddSignalR();

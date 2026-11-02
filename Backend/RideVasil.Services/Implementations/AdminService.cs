@@ -37,6 +37,7 @@ namespace RideVasil.Services.Implementations
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly IRefreshTokenRepository _refreshTokenRepository;
         private readonly INotificationService _notificationService;
+        private readonly IAccountClosureService _accountClosureService;
 
         public AdminService(
             IAdminRepository adminRepository,
@@ -44,8 +45,10 @@ namespace RideVasil.Services.Implementations
             IRideRepository rideRepository,
             IRideRequestRepository rideRequestRepository,
             IRefreshTokenRepository refreshTokenRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IAccountClosureService accountClosureService)
         {
+            _accountClosureService = accountClosureService;
             _adminRepository = adminRepository;
             _userRepository = userRepository;
             _rideRepository = rideRepository;
@@ -252,62 +255,8 @@ namespace RideVasil.Services.Implementations
             var description = Describe(user);
             var reasonText = ReasonSuffix(reason);
 
-            // 1. rides they drive that haven't happened yet are cancelled, passengers are told
-            foreach (var ride in await _adminRepository.GetRidesByDriverAsync(userId))
-            {
-                if (ride.Status != RideStatus.Created && ride.Status != RideStatus.Active)
-                    continue;
-
-                if (!await _rideRepository.TryChangeStatusAsync(ride.Id, ride.Status, RideStatus.Cancelled))
-                    continue;
-
-                await _notificationService.NotifyAsync(
-                    ride.RideRequests
-                        .Where(r => r.Status == RideRequestStatus.Accepted || r.Status == RideRequestStatus.Pending)
-                        .Select(r => r.PassengerId),
-                    NotificationTypes.RideCancelled,
-                    $"The ride {ride.FromCity?.Name} → {ride.ToCity?.Name} was cancelled because the driver's account was closed",
-                    "/",
-                    ride.Id);
-            }
-
-            // 2. they leave rides they joined (or asked to join) that haven't happened yet; seats go back
-            foreach (var request in await _adminRepository.GetRequestsByPassengerAsync(userId))
-            {
-                var open = request.Ride.Status == RideStatus.Created || request.Ride.Status == RideStatus.Active;
-                if (!open || request.Status == RideRequestStatus.Rejected)
-                    continue;
-
-                if (!await _rideRequestRepository.TryRejectAsync(request.Id, request.RideId, request.Status))
-                    continue;
-
-                if (request.Status == RideRequestStatus.Accepted)
-                {
-                    await _notificationService.NotifyAsync(
-                        new[] { request.Ride.DriverId },
-                        NotificationTypes.PassengerLeft,
-                        $"A passenger left your ride {request.Ride.FromCity?.Name} → {request.Ride.ToCity?.Name} (their account was closed)",
-                        "/my-rides",
-                        request.RideId);
-                }
-            }
-
-            // 3. remove the personal data; rides, messages and ratings stay under "Deleted user"
-            var oldPicture = user.ProfilePictureUrl;
-
-            user.Name = "Deleted";
-            user.LastName = "user";
-            user.Email = $"deleted-{user.Id:N}@deleted.ridefixer";
-            user.Phone = "";
-            user.ProfilePictureUrl = null;
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
-            user.IsDeleted = true;
-            user.DeletedAt = DateTime.UtcNow;
-            user.IsSuspended = false;
-            user.SuspendedAt = null;
-            await _userRepository.UpdateAsync(user);
-
-            await _adminRepository.DeletePersonalDataAsync(userId);
+            // the same steps as when users delete their own account
+            var oldPicture = await _accountClosureService.CloseAccountAsync(user);
 
             await AuditAsync(adminId, AdminActions.DeleteUser, "User", userId, description + reasonText);
 

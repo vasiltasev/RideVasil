@@ -289,6 +289,7 @@ namespace RideVasil.Repositories.Implementations
             await _context.Notifications.Where(n => n.UserId == userId).ExecuteDeleteAsync();
             await _context.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync();
             await _context.RideChatReads.Where(x => x.UserId == userId).ExecuteDeleteAsync();
+            await _context.UserBlocks.Where(x => x.BlockerId == userId || x.BlockedId == userId).ExecuteDeleteAsync();
         }
 
         public async Task AddAuditAsync(AdminAuditLog log)

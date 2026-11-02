@@ -17,14 +17,17 @@ namespace RideVasil.Services.Implementations
         private readonly IUserRepository _userRepository;
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly INotificationService _notificationService;
+        private readonly IUserBlockRepository _blockRepository;
 
         public RideRequestService(
             IRideRequestRepository requestRepository,
             IRideRequestRepository rideRequestRepository,
             IRideRepository rideRepository,
             IUserRepository userRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IUserBlockRepository blockRepository)
         {
+            _blockRepository = blockRepository;
             _notificationService = notificationService;
             _requestRepository = requestRepository;
             _rideRepository = rideRepository;
@@ -44,6 +47,11 @@ namespace RideVasil.Services.Implementations
 
             if (ride.DriverId == userId)
                 throw new BadRequestException("You cannot request your own ride");
+
+            // a block between you and the driver or a passenger (neutral message; nobody is told about blocks)
+            var members = (await _rideRequestRepository.GetAcceptedPassengerIds(rideId)).Append(ride.DriverId);
+            if (await _blockRepository.AnyBlockBetweenAsync(userId, members))
+                throw new BadRequestException("You can't request a seat on this ride");
 
 
             var existingRequest = await _rideRequestRepository
@@ -197,6 +205,11 @@ namespace RideVasil.Services.Implementations
 
             if (ride.AvailableSeats <= 0)
                 throw new BadRequestException("No seats available");
+
+            // never put two people who blocked each other in the same ride
+            var members = (await _rideRequestRepository.GetAcceptedPassengerIds(ride.Id)).Append(ride.DriverId);
+            if (await _blockRepository.AnyBlockBetweenAsync(rideRequest.PassengerId, members))
+                throw new BadRequestException("This passenger can't join this ride");
 
             // the checks above give quick messages; this one is the real guard against two accepts at once
             var result = await _rideRequestRepository.TryAcceptAsync(rideRequest.Id, ride.Id);

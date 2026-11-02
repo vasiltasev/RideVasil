@@ -9,6 +9,8 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StarRating from "../components/ui/StarRating";
 import TextField from "../components/ui/TextField";
+import BlockedUsersCard from "../components/BlockedUsersCard";
+import DeleteAccountCard from "../components/DeleteAccountCard";
 
 const API_HOST = "https://localhost:7261";
 
@@ -254,6 +256,8 @@ export default function UserProfile() {
                 </form>
               </Card>
 
+              <BlockedUsersCard />
+
               <div style={logoutCard}>
                 <h2 style={cardTitle}>Leaving for now?</h2>
                 <p style={helperText}>You can log back in any time with your email and password.</p>
@@ -266,6 +270,8 @@ export default function UserProfile() {
                 <ShieldCheck size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
                 <span>Keep your photo and phone number up to date so your fellow travelers can recognize and reach you.</span>
               </div>
+
+              <DeleteAccountCard />
 
             </div>
 

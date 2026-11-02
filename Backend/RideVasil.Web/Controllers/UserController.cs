@@ -13,10 +13,12 @@ namespace RideVasil.Web.Controllers
     public class UsersController : ControllerBase
     {
         private readonly IUserService _userService;
+        private readonly IWebHostEnvironment _environment;
 
-        public UsersController(IUserService userService)
+        public UsersController(IUserService userService, IWebHostEnvironment environment)
         {
             _userService = userService;
+            _environment = environment;
         }
 
         // POST: api/users/register
@@ -114,6 +116,19 @@ namespace RideVasil.Web.Controllers
             var user = await _userService.GetByIdAsync(userId);
 
             return Ok(user);
+        }
+
+        // POST: api/users/delete-account - a user closes their own account (password required)
+        [Authorize]
+        [HttpPost("delete-account")]
+        public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequest request)
+        {
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var oldPicture = await _userService.DeleteMyAccountAsync(userId, request.Password);
+            UploadedFiles.DeleteProfilePicture(_environment, oldPicture);
+
+            return NoContent();
         }
 
         [Authorize(Policy = AuthPolicies.AnyAccount)]

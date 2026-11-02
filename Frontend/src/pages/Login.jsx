@@ -10,6 +10,7 @@ function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const justRegistered = location.state?.registered === true;
+  const accountDeleted = location.state?.accountDeleted === true;
 
   const [form, setForm] = useState({
     email: "",
@@ -71,6 +72,12 @@ function Login() {
         </div>
 
         <form onSubmit={handleLogin} style={loginForm}>
+
+          {accountDeleted && (
+            <div role="status" style={successBox}>
+              Your account was deleted. Thanks for riding with Ride Fixer.
+            </div>
+          )}
 
           {justRegistered && (
             <div role="status" style={successBox}>

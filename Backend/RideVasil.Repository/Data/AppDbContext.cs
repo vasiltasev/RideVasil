@@ -33,6 +33,8 @@ namespace RideVasil.Repositories.Data
 
         public DbSet<UserReport> UserReports { get; set; }
 
+        public DbSet<UserBlock> UserBlocks { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -50,6 +52,17 @@ namespace RideVasil.Repositories.Data
 
                 // the bell asks for "my unread notifications" every few seconds
                 n.HasIndex(x => new { x.UserId, x.IsRead });
+            });
+
+            modelBuilder.Entity<UserBlock>(b =>
+            {
+                b.HasKey(x => new { x.BlockerId, x.BlockedId });
+
+                b.HasOne(x => x.Blocker).WithMany().HasForeignKey(x => x.BlockerId).OnDelete(DeleteBehavior.Cascade);
+                b.HasOne(x => x.Blocked).WithMany().HasForeignKey(x => x.BlockedId).OnDelete(DeleteBehavior.Cascade);
+
+                // "who blocked me" lookups (blocks work both ways)
+                b.HasIndex(x => x.BlockedId);
             });
 
             modelBuilder.Entity<UserReport>(r =>

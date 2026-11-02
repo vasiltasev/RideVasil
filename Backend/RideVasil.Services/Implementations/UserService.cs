@@ -27,6 +27,7 @@ namespace RideVasil.Services.Implementations
         private readonly IRideRepository _rideRepository;
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly IRefreshTokenRepository _refreshTokenRepository;
+        private readonly IAccountClosureService _accountClosureService;
 
         // how long a refresh token stays valid (Jwt:RefreshTokenDays in appsettings, default 30)
         private int RefreshTokenDays =>
@@ -39,8 +40,10 @@ namespace RideVasil.Services.Implementations
     IRatingService ratingService,
     IRideRepository rideRepository,
     IRideRequestRepository rideRequestRepository,
-    IRefreshTokenRepository refreshTokenRepository)
+    IRefreshTokenRepository refreshTokenRepository,
+    IAccountClosureService accountClosureService)
         {
+            _accountClosureService = accountClosureService;
             _refreshTokenRepository = refreshTokenRepository;
             _userRepository = userRepository;
             _configuration = configuration;
@@ -219,6 +222,21 @@ namespace RideVasil.Services.Implementations
             });
 
             return $"Admin account {email} created";
+        }
+
+        public async Task<string?> DeleteMyAccountAsync(Guid userId, string password)
+        {
+            var user = await _userRepository.GetByIdAsync(userId);
+
+            if (user == null || user.IsDeleted || user.Role != UserRole.User)
+                throw new NotFoundException("User not found");
+
+            if (string.IsNullOrEmpty(password) || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
+                throw new BadRequestException("Password is incorrect");
+
+            // logs them out everywhere too: their refresh tokens are deleted and the
+            // per-request account check rejects their login token
+            return await _accountClosureService.CloseAccountAsync(user);
         }
 
         private static string HashToken(string token)
