@@ -574,7 +574,8 @@ namespace RideVasil.Services.Implementations
             if (ride.Status != RideStatus.Completed)
                 throw new BadRequestException("Ride not completed");
 
-            var driver = await _userRepository.GetByIdAsync(ride.DriverId);
+            var driver = await _userRepository.GetByIdAsync(ride.DriverId)
+                ?? throw new NotFoundException("Driver not found");
 
             var requests = await _rideRequestRepository.GetByRideIdAsync(rideId);
 
@@ -607,7 +608,7 @@ namespace RideVasil.Services.Implementations
                 });
             }
 
-            ParticipantDto driverDto = null;
+            ParticipantDto? driverDto = null;
 
             var driverRated = await _ratingRepository
                 .ExistsAsync(rideId, userId, ride.DriverId);
@@ -644,7 +645,8 @@ namespace RideVasil.Services.Implementations
             if (ride.Status != RideStatus.Completed)
                 throw new BadRequestException("Ride is not completed");
 
-            var driver = await _userRepository.GetByIdAsync(ride.DriverId);
+            var driver = await _userRepository.GetByIdAsync(ride.DriverId)
+                ?? throw new NotFoundException("Driver not found");
 
             var requests = await _rideRequestRepository.GetByRideIdAsync(rideId);
 

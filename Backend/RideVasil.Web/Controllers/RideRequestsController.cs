@@ -84,7 +84,7 @@ namespace RideVasil.Web.Controllers
         [HttpGet("ride/{rideId}")]
         public async Task<ActionResult<List<RideRequestResponse>>> GetForRide(Guid rideId)
         {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
             var requests = await _rideRequestService.GetRequestsForRideAsync(rideId, userId);
 

@@ -66,7 +66,7 @@ namespace RideVasil.Services.Implementations
         private string GenerateJwtToken(User user)
         {
             var key = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
+                Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
 
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
@@ -82,7 +82,7 @@ namespace RideVasil.Services.Implementations
                 audience: _configuration["Jwt:Audience"],
                 claims: claims,
                 expires: UtcNow.AddMinutes(
-                    int.Parse(_configuration["Jwt:ExpireMinutes"])),
+                    int.Parse(_configuration["Jwt:ExpireMinutes"]!)),
                 signingCredentials: creds);
 
             return new JwtSecurityTokenHandler().WriteToken(token);

@@ -6,7 +6,7 @@ public class UserRegisterRequest
 {
     public string Name { get; set; } = null!;
 
-    public string LastName { get; set; }
+    public string LastName { get; set; } = string.Empty;
     public string Email { get; set; } = null!;
     public string Password { get; set; } = null!;
     public string Phone { get; set; } = null!;

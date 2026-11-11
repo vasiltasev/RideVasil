@@ -15,7 +15,7 @@ public class RideRequestResponse
 
     public RideStatus RideStatus { get; set; }
 
-    public string PassengerName { get; set; }
+    public string PassengerName { get; set; } = string.Empty;
     public string PassengerLastName { get; set; } = string.Empty;
 
     public string FromCityName { get; set; } = string.Empty;
@@ -31,9 +31,9 @@ public class RideRequestResponse
 
     public Guid DriverId { get; set; }
 
-    public List<PassengerDto> Passengers { get; set; }
+    public List<PassengerDto> Passengers { get; set; } = new();
 
-    public List<ExternalPassengerDto> ExternalPassengers { get; set; }
+    public List<ExternalPassengerDto> ExternalPassengers { get; set; } = new();
 
     public Guid PassengerId { get; set; }
 }

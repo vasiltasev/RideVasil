@@ -14,15 +14,15 @@ public class CreateRideRequest
     
     public string? Notes { get; set; }
 
-    public string CarMake { get; set; }
+    public string CarMake { get; set; } = string.Empty;
 
-    public string CarModel { get; set; }
+    public string CarModel { get; set; } = string.Empty;
 
     public int CarYear { get; set; }
 
-    public string LicensePlate { get; set; }
+    public string LicensePlate { get; set; } = string.Empty;
 
-    public string CarColor { get; set; }
+    public string CarColor { get; set; } = string.Empty;
 
     public List<ExternalPassengerCreateDto>? ExternalPassengers { get; set; }
 }

@@ -266,6 +266,11 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
     throw new InvalidOperationException(
         "Jwt:Key is missing or shorter than 32 characters. Use 'dotnet user-secrets set' locally or the Jwt__Key environment variable on a server.");
 
+// how long a login token lasts; every login would fail if this were missing
+if (!int.TryParse(builder.Configuration["Jwt:ExpireMinutes"], out var jwtMinutes) || jwtMinutes <= 0)
+    throw new InvalidOperationException(
+        "Jwt:ExpireMinutes must be a positive number of minutes. Set it in appsettings.json or the Jwt__ExpireMinutes environment variable.");
+
 // DbContext
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
