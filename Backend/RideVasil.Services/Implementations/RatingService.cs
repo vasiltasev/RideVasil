@@ -11,6 +11,10 @@ namespace RideVasil.Services.Implementations;
 
 public class RatingService : IRatingService
 {
+    // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+    private readonly TimeProvider _time;
+    private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
     private readonly IRatingRepository _ratingRepository;
     private readonly IRideRepository _rideRepository;
     private readonly IRideRequestRepository _rideRequestRepository;
@@ -20,8 +24,10 @@ public class RatingService : IRatingService
     IRatingRepository ratingRepository,
     IRideRepository rideRepository,
     IRideRequestRepository rideRequestRepository,
-    IUserRepository userRepository)
+    IUserRepository userRepository,
+    TimeProvider time)
     {
+        _time = time;
         _ratingRepository = ratingRepository;
         _rideRepository = rideRepository;
         _rideRequestRepository = rideRequestRepository;
@@ -77,7 +83,7 @@ public class RatingService : IRatingService
             ToUserId = request.ToUserId,
             Score = request.Score,
             Comment = request.Comment,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = UtcNow
         };
 
         await _ratingRepository.AddAsync(rating);

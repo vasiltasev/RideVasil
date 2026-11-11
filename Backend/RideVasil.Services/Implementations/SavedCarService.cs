@@ -10,12 +10,18 @@ namespace RideVasil.Services.Implementations
 {
     public class SavedCarService : ISavedCarService
     {
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private readonly TimeProvider _time;
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
         public const int MaxCarsPerUser = 5;
 
         private readonly ISavedCarRepository _carRepository;
 
-        public SavedCarService(ISavedCarRepository carRepository)
+        public SavedCarService(ISavedCarRepository carRepository,
+            TimeProvider time)
         {
+            _time = time;
             _carRepository = carRepository;
         }
 
@@ -26,7 +32,7 @@ namespace RideVasil.Services.Implementations
 
         public async Task<SavedCarResponse> CreateAsync(Guid userId, SavedCarRequest request)
         {
-            var car = new SavedCar { Id = Guid.NewGuid(), UserId = userId, CreatedAt = DateTime.UtcNow };
+            var car = new SavedCar { Id = Guid.NewGuid(), UserId = userId, CreatedAt = UtcNow };
             Apply(car, request);
 
             var existing = await _carRepository.GetForUserAsync(userId);

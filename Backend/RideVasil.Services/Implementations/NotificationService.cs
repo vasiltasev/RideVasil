@@ -31,14 +31,20 @@ namespace RideVasil.Services.Implementations
 
     public class NotificationService : INotificationService
     {
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private readonly TimeProvider _time;
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
         // how many of the latest notifications the bell shows
         private const int ListSize = 30;
 
         private readonly INotificationRepository _notificationRepository;
         private readonly IRealtimeNotifier _realtimeNotifier;
 
-        public NotificationService(INotificationRepository notificationRepository, IRealtimeNotifier realtimeNotifier)
+        public NotificationService(INotificationRepository notificationRepository, IRealtimeNotifier realtimeNotifier,
+            TimeProvider time)
         {
+            _time = time;
             _notificationRepository = notificationRepository;
             _realtimeNotifier = realtimeNotifier;
         }
@@ -92,7 +98,7 @@ namespace RideVasil.Services.Implementations
                         Link = link,
                         RideId = rideId,
                         IsRead = false,
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = UtcNow
                     })
                     .ToList();
 

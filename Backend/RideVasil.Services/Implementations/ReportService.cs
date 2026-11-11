@@ -11,6 +11,10 @@ namespace RideVasil.Services.Implementations
 {
     public class ReportService : IReportService
     {
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private readonly TimeProvider _time;
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
         private const int MaxCommentLength = 500;
         private const int MaxNoteLength = 500;
         private const int MaxPageSize = 100;
@@ -24,8 +28,10 @@ namespace RideVasil.Services.Implementations
             IUserReportRepository reportRepository,
             IUserRepository userRepository,
             IAdminRepository adminRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            TimeProvider time)
         {
+            _time = time;
             _reportRepository = reportRepository;
             _userRepository = userRepository;
             _adminRepository = adminRepository;
@@ -69,7 +75,7 @@ namespace RideVasil.Services.Implementations
                     Reason = request.Reason,
                     Comment = comment,
                     Status = ReportStatus.Open,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = UtcNow
                 });
             }
             catch (DbUpdateException)
@@ -133,7 +139,7 @@ namespace RideVasil.Services.Implementations
                 TargetId = row.Report.ReportedUserId,
                 Details = Truncate($"Report by {row.ReporterName.Trim()} about {reportedName} ({row.Report.Reason})" +
                                    (note == null ? "" : $" - note: {note}")),
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = UtcNow
             });
         }
 

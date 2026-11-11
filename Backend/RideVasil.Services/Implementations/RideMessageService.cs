@@ -7,6 +7,10 @@ using RideVasil.Services.Interfaces;
 
 public class RideMessageService : IRideMessageService
 {
+    // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+    private readonly TimeProvider _time;
+    private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
     private readonly IRideRepository _rideRepository;
     private readonly IRideRequestRepository _rideRequestRepository;
     private readonly IRideMessageRepository _messageRepository;
@@ -18,8 +22,10 @@ public class RideMessageService : IRideMessageService
         IRideRequestRepository rideRequestRepository,
         IRideMessageRepository messageRepository,
         IUserRepository userRepository,
-        IRealtimeNotifier realtimeNotifier)
+        IRealtimeNotifier realtimeNotifier,
+        TimeProvider time)
     {
+        _time = time;
         _userRepository = userRepository;
         _realtimeNotifier = realtimeNotifier;
         _rideRepository = rideRepository;
@@ -51,7 +57,7 @@ public class RideMessageService : IRideMessageService
         if (ride.DriverId != userId && !passengerIds.Contains(userId))
             throw new ForbiddenException("You are not part of this ride");
 
-        await _messageRepository.MarkReadAsync(userId, rideId, DateTime.UtcNow);
+        await _messageRepository.MarkReadAsync(userId, rideId, UtcNow);
     }
 
     public async Task<List<MessageResponse>> GetMessages(Guid rideId, Guid userId)
@@ -106,7 +112,7 @@ public class RideMessageService : IRideMessageService
             RideId = rideId,
             SenderId = userId,
             Text = text,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = UtcNow
         };
 
         await _messageRepository.AddAsync(message);

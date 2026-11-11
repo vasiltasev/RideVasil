@@ -11,6 +11,10 @@ namespace RideVasil.Services.Implementations
 {
     public class RideAlertService : IRideAlertService
     {
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private readonly TimeProvider _time;
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
         public const int MaxAlertsPerUser = 10;
 
         private readonly IRideAlertRepository _alertRepository;
@@ -20,8 +24,10 @@ namespace RideVasil.Services.Implementations
         public RideAlertService(
             IRideAlertRepository alertRepository,
             ICityRepository cityRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            TimeProvider time)
         {
+            _time = time;
             _alertRepository = alertRepository;
             _cityRepository = cityRepository;
             _notificationService = notificationService;
@@ -29,7 +35,7 @@ namespace RideVasil.Services.Implementations
 
         public async Task<List<RideAlertResponse>> GetMineAsync(Guid userId)
         {
-            var alerts = await _alertRepository.GetForUserAsync(userId, LocalTime.Today);
+            var alerts = await _alertRepository.GetForUserAsync(userId, DateOnly.FromDateTime(LocalTime.FromUtc(UtcNow)));
             return alerts.Select(ToResponse).ToList();
         }
 
@@ -44,7 +50,7 @@ namespace RideVasil.Services.Implementations
             if (from == null || to == null)
                 throw new BadRequestException("Please choose both cities from the list");
 
-            var today = LocalTime.Today;
+            var today = DateOnly.FromDateTime(LocalTime.FromUtc(UtcNow));
 
             if (request.Date.HasValue && request.Date.Value < today)
                 throw new BadRequestException("The date is in the past");
@@ -62,7 +68,7 @@ namespace RideVasil.Services.Implementations
                 FromCityId = from.Id,
                 ToCityId = to.Id,
                 Date = request.Date,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = UtcNow
             };
 
             try

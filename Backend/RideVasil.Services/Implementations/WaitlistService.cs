@@ -11,6 +11,10 @@ namespace RideVasil.Services.Implementations
 {
     public class WaitlistService : IWaitlistService
     {
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private readonly TimeProvider _time;
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
         private readonly IWaitlistRepository _waitlistRepository;
         private readonly IUserRepository _userRepository;
         private readonly IRideRepository _rideRepository;
@@ -24,8 +28,10 @@ namespace RideVasil.Services.Implementations
             IRideRequestRepository rideRequestRepository,
             IUserBlockRepository blockRepository,
             INotificationService notificationService,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            TimeProvider time)
         {
+            _time = time;
             _userRepository = userRepository;
             _waitlistRepository = waitlistRepository;
             _rideRepository = rideRepository;
@@ -40,7 +46,7 @@ namespace RideVasil.Services.Implementations
 
             var ride = await _rideRepository.GetByIdAsync(rideId) ?? throw new NotFoundException("Ride not found");
 
-            if (ride.Status != RideStatus.Active || ride.DepartureTime <= DateTime.UtcNow)
+            if (ride.Status != RideStatus.Active || ride.DepartureTime <= UtcNow)
                 throw new BadRequestException("This ride is no longer available");
 
             if (ride.DriverId == userId)
@@ -98,7 +104,7 @@ namespace RideVasil.Services.Implementations
             {
                 var ride = await _rideRepository.GetByIdAsync(rideId);
 
-                if (ride == null || ride.Status != RideStatus.Active || ride.DepartureTime <= DateTime.UtcNow)
+                if (ride == null || ride.Status != RideStatus.Active || ride.DepartureTime <= UtcNow)
                     return;
 
                 // read the seats fresh: the ride above may be the copy loaded before the seat was freed

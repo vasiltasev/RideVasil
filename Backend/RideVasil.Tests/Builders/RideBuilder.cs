@@ -28,7 +28,8 @@ namespace RideVasil.Tests.Builders
             CarModel = "Golf",
             CarYear = 2019,
             LicensePlate = "SK 1234 AB",
-            CarColor = "Gray"
+            CarColor = "Gray",
+            Messages = new List<RideMessage>()   // the model leaves it null unless the database loads it
         };
 
         public static RideBuilder ARide() => new();
@@ -81,6 +82,18 @@ namespace RideVasil.Tests.Builders
         public RideBuilder WithOfflinePassenger(string name = "Dimitar", string lastName = "Iliev")
         {
             _ride.ExternalPassengers.Add(new ExternalPassenger { Id = Guid.NewGuid(), RideId = _ride.Id, Name = name, LastName = lastName });
+            return this;
+        }
+
+        public RideBuilder WithMessage(User sender, string text, DateTime createdAt)
+        {
+            _ride.Messages.Add(new RideMessage { Id = Guid.NewGuid(), RideId = _ride.Id, SenderId = sender.Id, Sender = sender, Text = text, CreatedAt = createdAt });
+            return this;
+        }
+
+        public RideBuilder WithDriverNamed(string name, string lastName)
+        {
+            _ride.Driver = new User { Id = _ride.DriverId, Name = name, LastName = lastName, Email = $"{name.ToLowerInvariant()}@example.com" };
             return this;
         }
 

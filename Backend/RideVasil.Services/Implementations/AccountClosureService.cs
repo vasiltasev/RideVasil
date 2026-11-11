@@ -8,6 +8,10 @@ namespace RideVasil.Services.Implementations
 {
     public class AccountClosureService : IAccountClosureService
     {
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private readonly TimeProvider _time;
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
         private readonly IAdminRepository _adminRepository;
         private readonly IUserRepository _userRepository;
         private readonly IRideRepository _rideRepository;
@@ -21,8 +25,10 @@ namespace RideVasil.Services.Implementations
             IRideRepository rideRepository,
             IRideRequestRepository rideRequestRepository,
             INotificationService notificationService,
-            IWaitlistService waitlistService)
+            IWaitlistService waitlistService,
+            TimeProvider time)
         {
+            _time = time;
             _waitlistService = waitlistService;
             _adminRepository = adminRepository;
             _userRepository = userRepository;
@@ -91,7 +97,7 @@ namespace RideVasil.Services.Implementations
             user.ProfilePictureUrl = null;
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
             user.IsDeleted = true;
-            user.DeletedAt = DateTime.UtcNow;
+            user.DeletedAt = UtcNow;
             user.IsSuspended = false;
             user.SuspendedAt = null;
             await _userRepository.UpdateAsync(user);

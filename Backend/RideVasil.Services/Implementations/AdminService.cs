@@ -33,6 +33,10 @@ namespace RideVasil.Services.Implementations
 
     public class AdminService : IAdminService
     {
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private readonly TimeProvider _time;
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
+
         private const int MaxPageSize = 100;
         private const int MaxReasonLength = 200;
         private const int MaxAnnouncementLength = 250;
@@ -59,8 +63,10 @@ namespace RideVasil.Services.Implementations
             IAccountClosureService accountClosureService,
             IWaitlistService waitlistService,
             IRealtimeNotifier realtimeNotifier,
-            IAccountEmailService accountEmailService)
+            IAccountEmailService accountEmailService,
+            TimeProvider time)
         {
+            _time = time;
             _accountEmailService = accountEmailService;
             _realtimeNotifier = realtimeNotifier;
             _accountClosureService = accountClosureService;
@@ -232,8 +238,8 @@ namespace RideVasil.Services.Implementations
                 throw new BadRequestException($"Suspension length must be 1-{MaxSuspensionDays} days, or empty for 'until lifted'");
 
             user.IsSuspended = true;
-            user.SuspendedAt = DateTime.UtcNow;
-            user.SuspendedUntil = days == null ? null : DateTime.UtcNow.AddDays(days.Value);
+            user.SuspendedAt = UtcNow;
+            user.SuspendedUntil = days == null ? null : UtcNow.AddDays(days.Value);
             await _userRepository.UpdateAsync(user);
 
             // log them out everywhere; their current login token stops working on the next request too
@@ -260,7 +266,7 @@ namespace RideVasil.Services.Implementations
 
         public async Task<int> LiftExpiredSuspensionsAsync()
         {
-            var expired = await _adminRepository.GetExpiredSuspensionsAsync(DateTime.UtcNow);
+            var expired = await _adminRepository.GetExpiredSuspensionsAsync(UtcNow);
 
             foreach (var user in expired)
             {
@@ -629,9 +635,9 @@ namespace RideVasil.Services.Implementations
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(temporary),
                 Role = UserRole.Admin,
                 EmailConfirmed = true,
-                EmailConfirmedAt = DateTime.UtcNow,
+                EmailConfirmedAt = UtcNow,
                 DateOfBirth = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = UtcNow
             };
 
             try
@@ -678,7 +684,7 @@ namespace RideVasil.Services.Implementations
             target.Email = $"deleted-{target.Id:N}@deleted.ridefixer";
             target.PasswordHash = BCrypt.Net.BCrypt.HashPassword(GenerateTemporaryPassword() + GenerateTemporaryPassword());
             target.IsDeleted = true;
-            target.DeletedAt = DateTime.UtcNow;
+            target.DeletedAt = UtcNow;
             await _userRepository.UpdateAsync(target);
             await _refreshTokenRepository.RevokeAllForUserAsync(target.Id);
 
@@ -708,7 +714,7 @@ namespace RideVasil.Services.Implementations
                 TargetType = targetType,
                 TargetId = targetId,
                 Details = details.Length > 500 ? details[..500] : details,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = UtcNow
             });
         }
 
