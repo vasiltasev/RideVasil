@@ -4,6 +4,7 @@ using RideVasil.Domain.Models;
 using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Admin;
 using RideVasil.Services.Exceptions;
+using RideVasil.Services.Helpers;
 using RideVasil.Services.Interfaces;
 
 namespace RideVasil.Services.Implementations
@@ -23,6 +24,8 @@ namespace RideVasil.Services.Implementations
         public const string Announcement = "Announcement";
         public const string ResolveReport = "ResolveReport";
         public const string DismissReport = "DismissReport";
+        public const string CreateAdmin = "CreateAdmin";
+        public const string RemoveAdmin = "RemoveAdmin";
     }
 
     public class AdminService : IAdminService
@@ -484,6 +487,102 @@ namespace RideVasil.Services.Implementations
         // ---------------------------------------------------------------- helpers
 
         // a normal account (admins can't be changed from the admin pages)
+        // ---------------------------------------------------------------- admin accounts
+
+        public async Task<List<AdminAccountItem>> GetAdminsAsync(Guid currentAdminId)
+        {
+            var admins = await _userRepository.GetActiveAdminsAsync();
+            var mainId = admins.FirstOrDefault()?.Id;
+
+            return admins.Select(a => new AdminAccountItem
+            {
+                IsMain = a.Id == mainId,
+                Id = a.Id,
+                Name = a.Name,
+                LastName = a.LastName,
+                Email = a.Email,
+                CreatedAt = a.CreatedAt,
+                IsYou = a.Id == currentAdminId
+            }).ToList();
+        }
+
+        public async Task<CreateAdminResponse> CreateAdminAsync(Guid adminId, CreateAdminRequest request)
+        {
+            var name = InputRules.Name(request.Name, "First name");
+            var lastName = InputRules.Name(request.LastName, "Last name");
+            var email = InputRules.Email(request.Email);
+
+            // admin accounts are separate: a normal user's account is never turned into an admin
+            if (await _userRepository.GetByEmailAsync(email) != null)
+                throw new BadRequestException("An account with this email already exists. Use a different email for the admin account.");
+
+            var temporary = GenerateTemporaryPassword();
+            var admin = new User
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                LastName = lastName,
+                Email = email,
+                Phone = "",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(temporary),
+                Role = UserRole.Admin,
+                EmailConfirmed = true,
+                EmailConfirmedAt = DateTime.UtcNow,
+                DateOfBirth = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                CreatedAt = DateTime.UtcNow
+            };
+
+            try
+            {
+                await _userRepository.AddAsync(admin);
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+            {
+                // the same email added at the same moment (unique email index)
+                throw new BadRequestException("An account with this email already exists. Use a different email for the admin account.");
+            }
+
+            await AuditAsync(adminId, AdminActions.CreateAdmin, "Admin", admin.Id, Describe(admin));
+
+            return new CreateAdminResponse
+            {
+                Admin = new AdminAccountItem { Id = admin.Id, Name = name, LastName = lastName, Email = email, CreatedAt = admin.CreatedAt },
+                TemporaryPassword = temporary
+            };
+        }
+
+        public async Task RemoveAdminAsync(Guid adminId, Guid targetAdminId)
+        {
+            if (adminId == targetAdminId)
+                throw new BadRequestException("You can't remove your own admin account. Ask another admin to do it.");
+
+            var target = await _userRepository.GetByIdAsync(targetAdminId);
+
+            if (target == null || target.Role != UserRole.Admin || target.IsDeleted)
+                throw new NotFoundException("Admin account not found");
+
+            if (await _userRepository.CountActiveAdminsAsync() <= 1)
+                throw new BadRequestException("The last admin account can't be removed.");
+
+            // the first admin account (the oldest one) is permanent
+            var main = (await _userRepository.GetActiveAdminsAsync()).FirstOrDefault();
+            if (main?.Id == target.Id)
+                throw new BadRequestException("The main admin account can't be removed.");
+
+            var description = Describe(target);
+
+            // The name stays so the audit log still shows who did what; the email is freed up and
+            // the password replaced. The per-request account check logs them out right away.
+            target.Email = $"deleted-{target.Id:N}@deleted.ridefixer";
+            target.PasswordHash = BCrypt.Net.BCrypt.HashPassword(GenerateTemporaryPassword() + GenerateTemporaryPassword());
+            target.IsDeleted = true;
+            target.DeletedAt = DateTime.UtcNow;
+            await _userRepository.UpdateAsync(target);
+            await _refreshTokenRepository.RevokeAllForUserAsync(target.Id);
+
+            await AuditAsync(adminId, AdminActions.RemoveAdmin, "Admin", target.Id, description);
+        }
+
         private async Task<User> GetMemberAsync(Guid userId)
         {
             var user = await _userRepository.GetByIdAsync(userId);

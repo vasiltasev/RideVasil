@@ -232,6 +232,11 @@ namespace RideVasil.Services.Implementations
                     : $"Admin account not created: {email} already belongs to a regular user";
             }
 
+            // Admin:Email only creates the FIRST admin (or a new one if every admin was removed).
+            // Further admins are added on the Admins page, so a removed admin doesn't come back on restart.
+            if (await _userRepository.CountActiveAdminsAsync() > 0)
+                return $"Admin:Email {email} skipped: admin accounts already exist (add more on the Admins page)";
+
             await _userRepository.AddAsync(new User
             {
                 Id = Guid.NewGuid(),

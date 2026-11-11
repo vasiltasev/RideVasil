@@ -176,3 +176,35 @@ public class ResetPasswordResponse
     // shown once to the admin, who passes it on to the user
     public string TemporaryPassword { get; set; } = string.Empty;
 }
+
+// ---- admin accounts (Admin -> Admins page)
+
+public class AdminAccountItem
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+
+    // the admin who is looking at the list
+    public bool IsYou { get; set; }
+
+    // the first (oldest) admin account: it can never be removed
+    public bool IsMain { get; set; }
+}
+
+public class CreateAdminRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+}
+
+public class CreateAdminResponse
+{
+    public AdminAccountItem Admin { get; set; } = new();
+
+    // shown once; the new admin logs in with it and then changes it on the Admins page
+    public string TemporaryPassword { get; set; } = string.Empty;
+}

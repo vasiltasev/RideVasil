@@ -38,5 +38,20 @@ namespace RideVasil.Repositories.Implemetations
             _context.Users.Update(user);
             await _context.SaveChangesAsync();
         }
+
+        public async Task<List<User>> GetActiveAdminsAsync()
+        {
+            return await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Role == RideVasil.Domain.Enums.UserRole.Admin && !u.IsDeleted)
+                .OrderBy(u => u.CreatedAt)
+                .ThenBy(u => u.Id)
+                .ToListAsync();
+        }
+
+        public async Task<int> CountActiveAdminsAsync()
+        {
+            return await _context.Users.CountAsync(u => u.Role == RideVasil.Domain.Enums.UserRole.Admin && !u.IsDeleted);
+        }
     }
 }

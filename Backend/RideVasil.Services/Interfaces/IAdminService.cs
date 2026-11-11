@@ -43,5 +43,12 @@ namespace RideVasil.Services.Interfaces
         Task<PagedResponse<AdminRatingItem>> GetRatingsAsync(string? search, int page, int pageSize);
 
         Task DeleteRatingAsync(Guid adminId, Guid ratingId);
+
+        // admin accounts
+        Task<List<AdminAccountItem>> GetAdminsAsync(Guid currentAdminId);
+
+        Task<CreateAdminResponse> CreateAdminAsync(Guid adminId, CreateAdminRequest request);
+
+        Task RemoveAdminAsync(Guid adminId, Guid targetAdminId);
     }
 }

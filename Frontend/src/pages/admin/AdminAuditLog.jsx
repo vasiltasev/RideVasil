@@ -14,7 +14,7 @@ const TARGET_LINK = {
   Ride: (id) => `/admin/rides/${id}`
 };
 
-const DESTRUCTIVE = new Set(["DeleteUser", "DeleteRide", "SuspendUser", "DeleteMessage", "DeleteRating", "CancelRide", "RemovePassenger"]);
+const DESTRUCTIVE = new Set(["DeleteUser", "DeleteRide", "SuspendUser", "DeleteMessage", "DeleteRating", "CancelRide", "RemovePassenger", "RemoveAdmin"]);
 
 export default function AdminAuditLog() {
   const navigate = useNavigate();

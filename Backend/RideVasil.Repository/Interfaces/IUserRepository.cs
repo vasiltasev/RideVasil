@@ -11,5 +11,10 @@ namespace RideVasil.Repositories.Interfaces
         Task<User?> GetByIdAsync(Guid id);
         Task AddAsync(User user);
         Task UpdateAsync(User user);
+
+        // admin accounts that weren't removed, oldest first
+        Task<List<User>> GetActiveAdminsAsync();
+
+        Task<int> CountActiveAdminsAsync();
     }
 }

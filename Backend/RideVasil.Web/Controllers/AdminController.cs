@@ -77,6 +77,26 @@ namespace RideVasil.Web.Controllers
             return NoContent();
         }
 
+        // ---------------- admin accounts
+
+        // GET api/admin/admins - every admin account that wasn't removed
+        [HttpGet("admins")]
+        public async Task<IActionResult> GetAdmins()
+            => Ok(await _adminService.GetAdminsAsync(AdminId));
+
+        // POST api/admin/admins - a new admin account with a temporary password (shown once)
+        [HttpPost("admins")]
+        public async Task<IActionResult> CreateAdmin([FromBody] CreateAdminRequest request)
+            => Ok(await _adminService.CreateAdminAsync(AdminId, request));
+
+        // DELETE api/admin/admins/{id} - not yourself, and never the last admin
+        [HttpDelete("admins/{adminId:guid}")]
+        public async Task<IActionResult> RemoveAdmin(Guid adminId)
+        {
+            await _adminService.RemoveAdminAsync(AdminId, adminId);
+            return NoContent();
+        }
+
         // ---------------- rides and chats
 
         // status: 0 Created, 1 Active, 2 Completed, 3 Cancelled (empty = all)

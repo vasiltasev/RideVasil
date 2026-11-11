@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Car, Flag, LayoutDashboard, LogOut, ScrollText, ShieldCheck, Star, Users } from "lucide-react";
+import { Car, Flag, LayoutDashboard, LogOut, ScrollText, ShieldCheck, ShieldUser, Star, Users } from "lucide-react";
 import api from "../../api/axios";
 import { logout } from "../../api/auth";
 import BrandLogo from "../ui/BrandLogo";
@@ -12,7 +12,8 @@ const NAV = [
   { label: "Rides & chats", to: "/admin/rides", icon: Car },
   { label: "Reviews", to: "/admin/reviews", icon: Star },
   { label: "Reports", to: "/admin/reports", icon: Flag, countKey: "openReports" },
-  { label: "Audit log", to: "/admin/audit-log", icon: ScrollText }
+  { label: "Audit log", to: "/admin/audit-log", icon: ScrollText },
+  { label: "Admins", to: "/admin/admins", icon: ShieldUser }
 ];
 
 // Frame of the admin area: top bar with the admin sections and log out

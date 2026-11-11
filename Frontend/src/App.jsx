@@ -33,6 +33,7 @@ import AdminRideDetail from "./pages/admin/AdminRideDetail";
 import AdminReviews from "./pages/admin/AdminReviews";
 import AdminAuditLog from "./pages/admin/AdminAuditLog";
 import AdminReports from "./pages/admin/AdminReports";
+import AdminAdmins from "./pages/admin/AdminAdmins";
 
 function App() {
   return (
@@ -169,6 +170,7 @@ function App() {
         <Route path="/admin/reviews" element={<AdminRoute><AdminReviews /></AdminRoute>} />
         <Route path="/admin/reports" element={<AdminRoute><AdminReports /></AdminRoute>} />
         <Route path="/admin/audit-log" element={<AdminRoute><AdminAuditLog /></AdminRoute>} />
+        <Route path="/admin/admins" element={<AdminRoute><AdminAdmins /></AdminRoute>} />
 
         {/* UNKNOWN URLS */}
         <Route path="*" element={<Navigate to="/" replace />} />

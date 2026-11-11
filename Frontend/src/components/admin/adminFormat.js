@@ -56,7 +56,9 @@ export const ACTION_LABELS = {
   DeleteRating: "Deleted review",
   Announcement: "Sent announcement",
   ResolveReport: "Resolved report",
-  DismissReport: "Dismissed report"
+  DismissReport: "Dismissed report",
+  CreateAdmin: "Added admin",
+  RemoveAdmin: "Removed admin"
 };
 
 export const errorMessage = (err, fallback) => err?.response?.data?.message || err?.response?.data || fallback;
