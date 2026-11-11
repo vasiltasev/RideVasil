@@ -30,6 +30,7 @@ namespace RideVasil.Services.Implementations
         private readonly IRefreshTokenRepository _refreshTokenRepository;
         private readonly IAccountClosureService _accountClosureService;
         private readonly IAccountEmailService _accountEmailService;
+        private readonly IFileStorage _fileStorage;
 
         // how long a refresh token stays valid (Jwt:RefreshTokenDays in appsettings, default 30)
         private int RefreshTokenDays =>
@@ -44,8 +45,10 @@ namespace RideVasil.Services.Implementations
     IRideRequestRepository rideRequestRepository,
     IRefreshTokenRepository refreshTokenRepository,
     IAccountClosureService accountClosureService,
-    IAccountEmailService accountEmailService)
+    IAccountEmailService accountEmailService,
+    IFileStorage fileStorage)
         {
+            _fileStorage = fileStorage;
             _accountEmailService = accountEmailService;
             _accountClosureService = accountClosureService;
             _refreshTokenRepository = refreshTokenRepository;
@@ -346,16 +349,50 @@ namespace RideVasil.Services.Implementations
             };
         }
 
-        public async Task UpdateProfilePictureAsync(Guid userId, string url)
+        public async Task<string> ChangeProfilePictureAsync(Guid userId, Stream content, long length)
         {
             var user = await _userRepository.GetByIdAsync(userId);
 
-            if (user == null)
+            if (user == null || user.IsDeleted)
                 throw new NotFoundException("User not found");
 
-            user.ProfilePictureUrl = url;
+            if (length <= 0)
+                throw new BadRequestException("File is required");
 
-            await _userRepository.UpdateAsync(user);
+            if (length > ImageFiles.MaxBytes)
+                throw new BadRequestException("The image must be 5 MB or smaller");
+
+            // the type comes from the file's bytes, not its name
+            if (!content.CanSeek)
+            {
+                var copy = new MemoryStream();
+                await content.CopyToAsync(copy);
+                copy.Position = 0;
+                content = copy;
+            }
+
+            var extension = ImageFiles.DetectExtension(content)
+                ?? throw new BadRequestException("Please upload a JPG, PNG or WEBP image");
+
+            var oldUrl = user.ProfilePictureUrl;
+            var newUrl = await _fileStorage.SaveAsync(content, extension);
+
+            try
+            {
+                user.ProfilePictureUrl = newUrl;
+                await _userRepository.UpdateAsync(user);
+            }
+            catch
+            {
+                // nothing points to the new file, so don't leave it lying around
+                _fileStorage.Delete(newUrl);
+                throw;
+            }
+
+            // only after the database points to the new picture
+            _fileStorage.Delete(oldUrl);
+
+            return newUrl;
         }
 
 

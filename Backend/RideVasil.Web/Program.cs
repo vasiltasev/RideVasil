@@ -125,6 +125,13 @@ builder.Services.AddScoped<IRideAlertService, RideAlertService>();
 builder.Services.AddScoped<IWaitlistService, WaitlistService>();
 builder.Services.AddScoped<ISavedCarService, SavedCarService>();
 builder.Services.AddScoped<IAccountClosureService, AccountClosureService>();
+// Profile pictures: a folder on disk (Storage:UploadsPath, relative to the app folder or absolute).
+// Locally wwwroot/uploads; on a server a folder that survives deploys, e.g. Storage__UploadsPath=/data/uploads
+var uploadsPath = Path.GetFullPath(Path.Combine(
+    builder.Environment.ContentRootPath,
+    builder.Configuration["Storage:UploadsPath"] is { Length: > 0 } configuredPath ? configuredPath : "wwwroot/uploads"));
+builder.Services.AddSingleton<IFileStorage>(new RideVasil.Services.Storage.LocalFileStorage(uploadsPath));
+
 builder.Services.AddScoped<IEmailTokenRepository, EmailTokenRepository>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 
@@ -380,6 +387,16 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+// profile pictures from the uploads folder (which can be outside wwwroot on a server)
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsPath),
+    RequestPath = "/uploads",
+    // browsers must treat these files as exactly the image type they claim to be
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff"
+});
+
+// everything else in wwwroot
 app.UseStaticFiles();
 app.MapControllers();
 app.MapHub<RideHub>("/hubs/ride");

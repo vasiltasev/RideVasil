@@ -15,14 +15,14 @@ namespace RideVasil.Web.Controllers
     public class AdminController : ControllerBase
     {
         private readonly IAdminService _adminService;
-        private readonly IWebHostEnvironment _environment;
+        private readonly IFileStorage _fileStorage;
         private readonly IReportService _reportService;
 
-        public AdminController(IAdminService adminService, IWebHostEnvironment environment, IReportService reportService)
+        public AdminController(IAdminService adminService, IFileStorage fileStorage, IReportService reportService)
         {
             _adminService = adminService;
             _reportService = reportService;
-            _environment = environment;
+            _fileStorage = fileStorage;
         }
 
         private Guid AdminId => Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
@@ -73,7 +73,7 @@ namespace RideVasil.Web.Controllers
         public async Task<IActionResult> DeleteUser(Guid userId, [FromQuery] string? reason)
         {
             var oldPicture = await _adminService.DeleteUserAsync(AdminId, userId, reason);
-            UploadedFiles.DeleteProfilePicture(_environment, oldPicture);
+            _fileStorage.Delete(oldPicture);
             return NoContent();
         }
 

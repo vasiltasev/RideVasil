@@ -20,7 +20,8 @@ public interface IUserService
     Task<UserResponse> GetByIdAsync(Guid id);
     Task<UserResponse> GetByEmailAsync(string email);
 
-    Task UpdateProfilePictureAsync(Guid userId, string profilePictureUrl);
+    // checks the image, saves it, and deletes the previous picture; returns the new URL
+    Task<string> ChangeProfilePictureAsync(Guid userId, Stream content, long length);
 
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request);
 

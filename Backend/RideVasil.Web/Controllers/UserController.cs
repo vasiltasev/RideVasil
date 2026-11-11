@@ -12,14 +12,14 @@ namespace RideVasil.Web.Controllers
     public class UsersController : ControllerBase
     {
         private readonly IUserService _userService;
-        private readonly IWebHostEnvironment _environment;
+        private readonly IFileStorage _fileStorage;
         private readonly IAccountEmailService _accountEmailService;
 
-        public UsersController(IUserService userService, IWebHostEnvironment environment, IAccountEmailService accountEmailService)
+        public UsersController(IUserService userService, IFileStorage fileStorage, IAccountEmailService accountEmailService)
         {
             _accountEmailService = accountEmailService;
             _userService = userService;
-            _environment = environment;
+            _fileStorage = fileStorage;
         }
 
         // POST: api/users/register
@@ -117,35 +117,13 @@ namespace RideVasil.Web.Controllers
         public async Task<IActionResult> UploadProfilePicture(IFormFile file)
         {
             if (file == null || file.Length == 0)
-                return BadRequest(new { message = "File is required" });
-
-            // only images, max 5 MB (uploads are served publicly from wwwroot)
-            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
-            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-
-            if (!allowedExtensions.Contains(extension))
-                return BadRequest(new { message = "Please upload a JPG, PNG or WEBP image" });
-
-            if (file.Length > 5 * 1024 * 1024)
-                return BadRequest(new { message = "The image must be 5 MB or smaller" });
+                return BadRequest(new { statusCode = 400, message = "File is required" });
 
             var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
-
-            var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
-
-            if (!Directory.Exists(uploadsFolder))
-                Directory.CreateDirectory(uploadsFolder);
-
-            var fileName = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
-            var filePath = Path.Combine(uploadsFolder, fileName);
-
-            using var stream = new FileStream(filePath, FileMode.Create);
-            await file.CopyToAsync(stream);
-
-            var url = $"/uploads/{fileName}";
-
-            await _userService.UpdateProfilePictureAsync(userId, url);
+            // JPG / PNG / WEBP (checked by content), max 5 MB; the previous picture is deleted
+            await using var stream = file.OpenReadStream();
+            var url = await _userService.ChangeProfilePictureAsync(userId, stream, file.Length);
 
             return Ok(new { profilePictureUrl = url });
         }
@@ -170,7 +148,7 @@ namespace RideVasil.Web.Controllers
             var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
             var oldPicture = await _userService.DeleteMyAccountAsync(userId, request.Password);
-            UploadedFiles.DeleteProfilePicture(_environment, oldPicture);
+            _fileStorage.Delete(oldPicture);
 
             return NoContent();
         }
