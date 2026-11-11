@@ -7,6 +7,7 @@ setup and tests.
 npm install
 npm run dev      # development server on http://localhost:5173
 npm run lint     # ESLint
+npm test         # the frontend tests (Vitest + React Testing Library + MSW)
 npm run build    # production build into dist/
 ```
 

@@ -41,7 +41,7 @@ It is my diploma thesis project: an ASP.NET Core backend, a React frontend and a
 | Database | PostgreSQL |
 | Frontend | React 19, Vite, React Router, Axios |
 | Email | Brevo API (printed to the console when no key is set) |
-| Tests | xUnit, NSubstitute, Microsoft.Extensions.TimeProvider.Testing, coverlet |
+| Tests | Backend: xUnit, NSubstitute, Testcontainers, coverlet. Frontend: Vitest, React Testing Library, MSW |
 | CI | GitHub Actions |
 
 ## How the backend is organised
@@ -118,7 +118,7 @@ The backend only accepts requests from the addresses in `Cors:AllowedOrigins` (p
 
 ## Tests
 
-There are two kinds of tests.
+There are three kinds of tests.
 
 **Unit tests** (`Backend/RideVasil.Tests`): each service on its own, with a fake database.
 
@@ -152,8 +152,21 @@ dotnet test RideVasil.IntegrationTests/RideVasil.IntegrationTests.csproj
   Docker and removes it afterwards, so your own database is never touched
 - About 2 minutes per run
 
-Coverage report for either: add `--collect:"XPlat Code Coverage"`.
+**Frontend tests** (`Frontend/src/**/*.test.js(x)`): React components and pages in a simulated browser.
+
+```bash
+cd Frontend
+npm test
+```
+
+- **71 tests** with Vitest and React Testing Library: the axios client (login token, quiet refresh and
+  retry of an expired login, redirect to login), login, register, protected pages, ride search, my
+  requests, the notification bell, the ride chat and the form validation rules
+- MSW (Mock Service Worker) answers as the backend, so the app's real axios code runs without a server
+- Tests check what the user sees, including which badge and button each request status number shows
+
+Coverage report for the backend tests: add `--collect:"XPlat Code Coverage"`.
 
 Every push to `main` runs the CI workflow (`.github/workflows/ci.yml`): it builds the backend (any
-compiler warning fails the build), runs the unit tests and the integration tests, and lints and
-builds the frontend.
+compiler warning fails the build), runs the unit tests and the integration tests, checks all packages for known
+vulnerabilities, and lints, tests and builds the frontend.
