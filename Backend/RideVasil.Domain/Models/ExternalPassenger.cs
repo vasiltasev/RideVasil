@@ -10,10 +10,10 @@ namespace RideVasil.Domain.Models
 
         public Guid RideId { get; set; }
 
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
 
-        public string LastName { get; set; }
+        public string LastName { get; set; } = string.Empty;
 
-        public Ride Ride { get; set; }
+        public Ride Ride { get; set; } = null!;
     }
 }

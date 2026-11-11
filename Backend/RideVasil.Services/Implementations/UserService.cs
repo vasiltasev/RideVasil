@@ -1,7 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using BCrypt.Net;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using RideVasil.Domain.Enums;
 using RideVasil.Domain.Models;
@@ -13,9 +12,7 @@ using RideVasil.Services.Helpers;
 using RideVasil.Services.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text;
 
 namespace RideVasil.Services.Implementations

@@ -19,7 +19,7 @@ namespace RideVasil.Domain.Models
 
         public string? ProfilePictureUrl { get; set; }
 
-        public ICollection<RideMessage> SentMessages { get; set; }
+        public ICollection<RideMessage> SentMessages { get; set; } = new List<RideMessage>();
 
         public Gender Gender { get; set; }
 

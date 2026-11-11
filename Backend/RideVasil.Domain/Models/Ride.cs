@@ -10,14 +10,14 @@ namespace RideVasil.Domain.Models
         public Guid Id { get; set; }
 
         public Guid DriverId { get; set; }
-        public User Driver { get; set; }
+        public User Driver { get; set; } = null!;
 
         public int FromCityId { get; set; }
 
         public int ToCityId { get; set; }
 
-        public City FromCity { get; set; }
-        public City ToCity { get; set; }
+        public City FromCity { get; set; } = null!;
+        public City ToCity { get; set; } = null!;
 
         public DateTime DepartureTime { get; set; }
 
@@ -33,7 +33,7 @@ namespace RideVasil.Domain.Models
 
         public ICollection<RideRequest> RideRequests { get; set; } = new List<RideRequest>();
 
-        public ICollection<RideMessage> Messages { get; set; }
+        public ICollection<RideMessage> Messages { get; set; } = new List<RideMessage>();
         public string? CarMake { get; set; }
 
         public string? CarModel { get; set; }

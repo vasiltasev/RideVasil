@@ -29,7 +29,7 @@ namespace RideVasil.Tests.Builders
             CarYear = 2019,
             LicensePlate = "SK 1234 AB",
             CarColor = "Gray",
-            Messages = new List<RideMessage>()   // the model leaves it null unless the database loads it
+            Messages = new List<RideMessage>()
         };
 
         public static RideBuilder ARide() => new();

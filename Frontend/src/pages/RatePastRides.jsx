@@ -33,6 +33,7 @@ function RatePastRides() {
 
   useEffect(() => {
     fetchRides();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when the page opens
   }, []);
 
   const fetchRides = async () => {

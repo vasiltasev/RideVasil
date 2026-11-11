@@ -50,6 +50,7 @@ export default function DriverRides() {
   useEffect(() => {
     fetchRides();
     fetchMe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when the page opens
   }, []);
 
   // new chat messages arrive live over SignalR

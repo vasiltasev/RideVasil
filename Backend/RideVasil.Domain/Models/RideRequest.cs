@@ -13,8 +13,8 @@ namespace RideVasil.Domain.Models
 
         public Guid PassengerId { get; set; }
 
-        public Ride Ride { get; set; }
-        public User Passenger { get; set; }
+        public Ride Ride { get; set; } = null!;
+        public User Passenger { get; set; } = null!;
 
         public RideRequestStatus Status { get; set; } = RideRequestStatus.Pending;
 

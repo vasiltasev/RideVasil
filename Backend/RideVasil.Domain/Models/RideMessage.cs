@@ -12,12 +12,12 @@ namespace RideVasil.Domain.Models
 
         public Guid SenderId { get; set; }
 
-        public string Text { get; set; }
+        public string Text { get; set; } = string.Empty;
 
         public DateTime CreatedAt { get; set; }
 
-        public Ride Ride { get; set; }
+        public Ride Ride { get; set; } = null!;
 
-        public User Sender { get; set; }
+        public User Sender { get; set; } = null!;
     }
 }
