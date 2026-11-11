@@ -24,6 +24,10 @@ namespace RideVasil.Services.Implementations
         private readonly IWaitlistService _waitlistService;
         private readonly IWaitlistRepository _waitlistRepository;
         private readonly ICityRepository _cityRepository;
+        private readonly TimeProvider _time;
+
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
 
         public RideService(
@@ -37,8 +41,10 @@ namespace RideVasil.Services.Implementations
             IRideAlertService rideAlertService,
             IWaitlistService waitlistService,
             IWaitlistRepository waitlistRepository,
-            ICityRepository cityRepository)
+            ICityRepository cityRepository,
+            TimeProvider time)
         {
+            _time = time;
             _cityRepository = cityRepository;
             _rideAlertService = rideAlertService;
             _waitlistService = waitlistService;
@@ -832,7 +838,7 @@ namespace RideVasil.Services.Implementations
         // completed so everyone can rate; a ride nobody joined, or one that was never published, is cancelled.
         public async Task<int> FinishDepartedRidesAsync(TimeSpan grace)
         {
-            var rides = await _rideRepository.GetUnfinishedDepartedBeforeAsync(DateTime.UtcNow - grace);
+            var rides = await _rideRepository.GetUnfinishedDepartedBeforeAsync(UtcNow - grace);
             var changed = 0;
 
             foreach (var ride in rides)
@@ -904,7 +910,7 @@ namespace RideVasil.Services.Implementations
 
         public async Task<int> SendDepartureRemindersAsync(TimeSpan before)
         {
-            var now = DateTime.UtcNow;
+            var now = UtcNow;
             var rides = await _rideRepository.GetActiveDepartingBetweenAsync(now, now + before);
             var reminded = 0;
 
