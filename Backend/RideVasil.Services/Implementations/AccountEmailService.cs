@@ -172,6 +172,27 @@ namespace RideVasil.Services.Implementations
             await _tokenRepository.InvalidateAllForUserAsync(user.Id, EmailTokenPurpose.ResetPassword);
         }
 
+        public Task SendAdminMessageAsync(User user, string message, string? link)
+        {
+            var content = EmailTemplates.AdminMessage(user.Name, message, FrontendUrl + (link ?? "/"));
+            var sender = _emailSender;
+            var logger = _logger;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await sender.SendAsync(user.Email, user.Name, content.Subject, content.Html, content.Text);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Could not email the admin message to user {UserId}", user.Id);
+                }
+            });
+
+            return Task.CompletedTask;
+        }
+
         // ---------------------------------------------------------------------
 
         private async Task CreateAndSendAsync(User user, EmailTokenPurpose purpose)

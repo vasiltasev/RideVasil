@@ -295,6 +295,22 @@ namespace RideVasil.Repositories.Implementations
             await _context.SavedCars.Where(x => x.UserId == userId).ExecuteDeleteAsync();
         }
 
+        public async Task<List<User>> GetExpiredSuspensionsAsync(DateTime now)
+        {
+            return await _context.Users
+                .Where(u => u.IsSuspended && !u.IsDeleted && u.SuspendedUntil != null && u.SuspendedUntil <= now)
+                .ToListAsync();
+        }
+
+        public async Task<Guid?> GetLastActingAdminAsync(string action, Guid targetId)
+        {
+            return await _context.AdminAuditLogs
+                .Where(l => l.Action == action && l.TargetId == targetId)
+                .OrderByDescending(l => l.CreatedAt)
+                .Select(l => (Guid?)l.AdminId)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task AddAuditAsync(AdminAuditLog log)
         {
             _context.AdminAuditLogs.Add(log);

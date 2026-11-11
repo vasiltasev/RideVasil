@@ -42,6 +42,8 @@ public class AdminUserListItem
     public string? ProfilePictureUrl { get; set; }
     public DateTime CreatedAt { get; set; }
     public bool IsSuspended { get; set; }
+    // end of a temporary suspension; null = until lifted
+    public DateTime? SuspendedUntil { get; set; }
     public bool IsDeleted { get; set; }
     public int RidesAsDriver { get; set; }
     public int RidesAsPassenger { get; set; }
@@ -156,6 +158,30 @@ public class AdminAuditItem
 public class AdminReasonRequest
 {
     public string? Reason { get; set; }
+}
+
+// suspend: Days = 1-365 for a temporary suspension, empty = until an admin lifts it
+public class SuspendUserRequest
+{
+    public string? Reason { get; set; }
+    public int? Days { get; set; }
+}
+
+// a message from Ride Fixer to one user (bell + email)
+public class UserMessageRequest
+{
+    public string Message { get; set; } = string.Empty;
+    public string? Link { get; set; }
+}
+
+// an admin corrects a user's details (email is left to the user)
+public class UpdateUserRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public Gender Gender { get; set; }
+    public DateTime DateOfBirth { get; set; }
 }
 
 public class AnnouncementRequest

@@ -21,6 +21,8 @@ namespace RideVasil.Services.Implementations
         public const string RideAutoCancelled = "RideAutoCancelled";
         public const string RideReminder = "RideReminder";
         public const string Announcement = "Announcement";
+        public const string AdminMessage = "AdminMessage";
+        public const string AccountReactivated = "AccountReactivated";
         public const string ReportReviewed = "ReportReviewed";
         public const string RideAlert = "RideAlert";
         public const string WaitlistSeatOpen = "WaitlistSeatOpen";

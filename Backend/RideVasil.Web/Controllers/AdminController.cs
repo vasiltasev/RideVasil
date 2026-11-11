@@ -51,9 +51,25 @@ namespace RideVasil.Web.Controllers
         public async Task<IActionResult> GetUser(Guid userId) => Ok(await _adminService.GetUserAsync(userId));
 
         [HttpPost("users/{userId:guid}/suspend")]
-        public async Task<IActionResult> SuspendUser(Guid userId, [FromBody] AdminReasonRequest? request)
+        public async Task<IActionResult> SuspendUser(Guid userId, [FromBody] SuspendUserRequest? request)
         {
-            await _adminService.SuspendUserAsync(AdminId, userId, request?.Reason);
+            await _adminService.SuspendUserAsync(AdminId, userId, request?.Reason, request?.Days);
+            return NoContent();
+        }
+
+        // a message from Ride Fixer to this user (bell + email)
+        [HttpPost("users/{userId:guid}/message")]
+        public async Task<IActionResult> MessageUser(Guid userId, [FromBody] UserMessageRequest request)
+        {
+            await _adminService.SendUserMessageAsync(AdminId, userId, request);
+            return NoContent();
+        }
+
+        // correct name, phone, gender or date of birth (not the email)
+        [HttpPut("users/{userId:guid}")]
+        public async Task<IActionResult> UpdateUser(Guid userId, [FromBody] UpdateUserRequest request)
+        {
+            await _adminService.UpdateUserAsync(AdminId, userId, request);
             return NoContent();
         }
 

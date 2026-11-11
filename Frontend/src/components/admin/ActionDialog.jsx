@@ -14,6 +14,7 @@ export default function ActionDialog({
   reasonPlaceholder = "Optional – the user will see this",
   busy = false,
   error = "",
+  children,
   onConfirm,
   onCancel
 }) {
@@ -40,6 +41,9 @@ export default function ActionDialog({
         <h2 id="rf-admin-dialog-title" style={titleStyle}>{title}</h2>
         {description && <div style={descriptionStyle}>{description}</div>}
 
+        {/* extra fields (e.g. suspension length, message text, edit form) */}
+        {children}
+
         {withReason && (
           <label style={reasonField}>
             <span>{reasonLabel}</span>
@@ -57,7 +61,7 @@ export default function ActionDialog({
 
         <div style={actions}>
           <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
-          <Button variant={confirmVariant} onClick={() => onConfirm(reason.trim())} disabled={busy} autoFocus={!withReason}>
+          <Button variant={confirmVariant} onClick={() => onConfirm(reason.trim())} disabled={busy} autoFocus={!withReason && !children}>
             {busy ? "Working…" : confirmLabel}
           </Button>
         </div>

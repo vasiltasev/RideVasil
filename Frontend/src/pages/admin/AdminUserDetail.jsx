@@ -1,17 +1,21 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Ban, Copy, KeyRound, ShieldCheck, UserX } from "lucide-react";
+import { ArrowLeft, Ban, Copy, KeyRound, MessageSquare, Pencil, ShieldCheck, UserX } from "lucide-react";
 import api from "../../api/axios";
 import Avatar from "../../components/ui/Avatar";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import StatusBadge from "../../components/ui/StatusBadge";
+import TextField from "../../components/ui/TextField";
 import ActionDialog from "../../components/admin/ActionDialog";
 import RatingTable from "../../components/admin/RatingTable";
 import UserStatusBadge from "../../components/admin/UserStatusBadge";
 import { GENDER, REQUEST_STATUS, RIDE_STATUS, age, errorMessage, formatDate, formatDateTime, photo } from "../../components/admin/adminFormat";
 import * as s from "../../components/admin/adminStyles";
 import { useAdminFetch } from "../../components/admin/useAdminFetch";
+import { birthDateError, birthDateLimits, firstError, nameError, phoneError } from "../../utils/validation";
+
+const MESSAGE_MAX = 250;
 
 export default function AdminUserDetail() {
   const { userId } = useParams();
@@ -24,8 +28,24 @@ export default function AdminUserDetail() {
   const [notice, setNotice] = useState(null); // { text, password? }
   const [copied, setCopied] = useState(false);
 
+  // extra fields of the suspend / message / edit dialogs
+  const [suspendDays, setSuspendDays] = useState("");
+  const [message, setMessage] = useState({ text: "", link: "" });
+  const [edit, setEdit] = useState(null); // { name, lastName, phone, gender, dateOfBirth }
+
   const open = (kind, extra = {}) => {
     setDialogError("");
+    if (kind === "suspend") setSuspendDays("");
+    if (kind === "message") setMessage({ text: "", link: "" });
+    if (kind === "edit") {
+      setEdit({
+        name: user.name,
+        lastName: user.lastName,
+        phone: user.phone,
+        gender: String(user.gender),
+        dateOfBirth: (user.dateOfBirth || "").slice(0, 10)
+      });
+    }
     setDialog({ kind, ...extra });
   };
 
@@ -51,9 +71,24 @@ export default function AdminUserDetail() {
       description: "They are logged out right away, can't log in, and their rides disappear from search. You can unsuspend them later.",
       confirmLabel: "Suspend",
       withReason: true,
+      children: (
+        <TextField
+          label="Suspend for (days)"
+          type="number"
+          min={1}
+          max={365}
+          placeholder="Leave empty = until you lift it"
+          value={suspendDays}
+          onChange={(e) => setSuspendDays(e.target.value)}
+        />
+      ),
       run: async (reason) => {
-        await api.post(`/admin/users/${userId}/suspend`, { reason });
-        return { text: "User suspended." };
+        const days = suspendDays.trim() === "" ? null : Number(suspendDays);
+        if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365)) {
+          throw { response: { data: { message: "Enter 1-365 days, or leave it empty for 'until lifted'." } } };
+        }
+        await api.post(`/admin/users/${userId}/suspend`, { reason, days });
+        return { text: days ? `User suspended for ${days} day${days === 1 ? "" : "s"}. It ends automatically.` : "User suspended until you lift it." };
       }
     },
     unsuspend: {
@@ -64,6 +99,79 @@ export default function AdminUserDetail() {
       run: async () => {
         await api.post(`/admin/users/${userId}/unsuspend`);
         return { text: "User unsuspended." };
+      }
+    },
+    message: {
+      title: "Send a message",
+      description: "It appears under their bell as \u201cMessage from Ride Fixer\u201d and is also sent to their email. It's saved in the audit log.",
+      confirmLabel: "Send message",
+      confirmVariant: "primary",
+      children: (
+        <>
+          <label style={fieldLabel}>
+            <span>Message</span>
+            <textarea
+              style={s.textarea}
+              maxLength={MESSAGE_MAX}
+              placeholder="e.g. Please be on time for your passengers: two of them reported long waits."
+              value={message.text}
+              onChange={(e) => setMessage(m => ({ ...m, text: e.target.value }))}
+            />
+            <span style={counter}>{message.text.length}/{MESSAGE_MAX}</span>
+          </label>
+          <TextField
+            label="Link (optional)"
+            placeholder="/help-safety"
+            maxLength={200}
+            value={message.link}
+            onChange={(e) => setMessage(m => ({ ...m, link: e.target.value }))}
+          />
+        </>
+      ),
+      run: async () => {
+        if (!message.text.trim()) throw { response: { data: { message: "Please write a message." } } };
+        await api.post(`/admin/users/${userId}/message`, { message: message.text, link: message.link || null });
+        return { text: "Message sent." };
+      }
+    },
+    edit: {
+      title: "Edit details",
+      description: "Correct their name, phone, gender or date of birth. The email can only be changed by the user. Changes are saved in the audit log.",
+      confirmLabel: "Save changes",
+      confirmVariant: "primary",
+      children: edit && (
+        <div style={editFields}>
+          <div className="rf-field-row" style={{ display: "flex", gap: "12px" }}>
+            <TextField label="First name" maxLength={50} value={edit.name} onChange={(e) => setEdit(f => ({ ...f, name: e.target.value }))} />
+            <TextField label="Last name" maxLength={50} value={edit.lastName} onChange={(e) => setEdit(f => ({ ...f, lastName: e.target.value }))} />
+          </div>
+          <TextField label="Phone" maxLength={20} value={edit.phone} onChange={(e) => setEdit(f => ({ ...f, phone: e.target.value }))} />
+          <div className="rf-field-row" style={{ display: "flex", gap: "12px" }}>
+            <TextField as="select" label="Gender" value={edit.gender} onChange={(e) => setEdit(f => ({ ...f, gender: e.target.value }))}>
+              <option value="0">Male</option>
+              <option value="1">Female</option>
+            </TextField>
+            <TextField label="Date of birth" type="date" min={birthDateLimits().min} max={birthDateLimits().max}
+              value={edit.dateOfBirth} onChange={(e) => setEdit(f => ({ ...f, dateOfBirth: e.target.value }))} />
+          </div>
+        </div>
+      ),
+      run: async () => {
+        const problem = firstError({
+          name: nameError(edit.name, "First name"),
+          lastName: nameError(edit.lastName, "Last name"),
+          phone: phoneError(edit.phone),
+          dateOfBirth: birthDateError(edit.dateOfBirth)
+        });
+        if (problem) throw { response: { data: { message: problem } } };
+        await api.put(`/admin/users/${userId}`, {
+          name: edit.name,
+          lastName: edit.lastName,
+          phone: edit.phone,
+          gender: Number(edit.gender),
+          dateOfBirth: `${edit.dateOfBirth}T00:00:00Z`
+        });
+        return { text: "Details saved." };
       }
     },
     reset: {
@@ -129,6 +237,7 @@ export default function AdminUserDetail() {
             <div style={s.subtitle}>
               {user.isDeleted ? `Account deleted on ${formatDateTime(user.deletedAt)}` : user.email}
               {user.isSuspended && ` · suspended since ${formatDateTime(user.suspendedAt)}`}
+              {user.isSuspended && (user.suspendedUntil ? `, until ${formatDateTime(user.suspendedUntil)}` : ", until lifted")}
             </div>
           </div>
         </div>
@@ -148,6 +257,8 @@ export default function AdminUserDetail() {
             {user.isSuspended
               ? <Button icon={ShieldCheck} onClick={() => open("unsuspend")}>Unsuspend</Button>
               : <Button variant="danger" icon={Ban} onClick={() => open("suspend")}>Suspend</Button>}
+            <Button variant="secondary" icon={MessageSquare} onClick={() => open("message")}>Send message</Button>
+            <Button variant="secondary" icon={Pencil} onClick={() => open("edit")}>Edit details</Button>
             <Button variant="secondary" icon={KeyRound} onClick={() => open("reset")}>Reset password</Button>
             <Button variant="danger" icon={UserX} onClick={() => open("delete")}>Delete account</Button>
           </div>
@@ -251,6 +362,7 @@ export default function AdminUserDetail() {
           confirmVariant={current.confirmVariant}
           withReason={current.withReason}
           busy={busy}
+          children={current.children}
           error={dialogError}
           onConfirm={(reason) => run(current.run, reason)}
           onCancel={() => setDialog(null)}
@@ -311,4 +423,25 @@ const passwordCode = {
   color: "var(--rf-text)",
   fontSize: "16px",
   letterSpacing: "1px"
+};
+
+const fieldLabel = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "6px",
+  fontSize: "13px",
+  fontWeight: 700
+};
+
+const counter = {
+  alignSelf: "flex-end",
+  fontSize: "12px",
+  fontWeight: 400,
+  color: "var(--rf-text-secondary)"
+};
+
+const editFields = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "14px"
 };

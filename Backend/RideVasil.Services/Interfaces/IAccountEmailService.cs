@@ -17,5 +17,8 @@ namespace RideVasil.Services.Interfaces
         Task RequestPasswordResetAsync(string email);
 
         Task ResetPasswordAsync(string token, string newPassword);
+
+        // an admin's message to one user, by email (in the background; never throws)
+        Task SendAdminMessageAsync(User user, string message, string? link);
     }
 }

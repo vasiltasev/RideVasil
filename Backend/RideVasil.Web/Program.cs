@@ -166,6 +166,9 @@ builder.Services.AddHostedService<RideAutoFinishService>();
 // reminds drivers and passengers 2 hours before departure (checks every 5 minutes)
 builder.Services.AddHostedService<RideReminderService>();
 
+// lifts temporary suspensions when they end (checks every 5 minutes)
+builder.Services.AddHostedService<SuspensionExpiryService>();
+
 // Behind a hosting proxy (Render, Railway, Azure, nginx...) every request arrives from the proxy's
 // address. The proxy puts the visitor's real address in the X-Forwarded-For header (and "https" in
 // X-Forwarded-Proto); UseForwardedHeaders() below copies them back into the request, so the login

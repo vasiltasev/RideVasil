@@ -39,6 +39,9 @@ namespace RideVasil.Domain.Models
 
         public DateTime? SuspendedAt { get; set; }
 
+        // end of a temporary suspension (null = until an admin lifts it); lifted automatically after this time
+        public DateTime? SuspendedUntil { get; set; }
+
         // account closed by an admin: personal data was removed ("Deleted user"),
         // rides / messages / ratings stay so other people's history stays intact
         public bool IsDeleted { get; set; }

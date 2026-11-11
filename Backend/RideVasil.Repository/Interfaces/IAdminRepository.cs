@@ -100,6 +100,12 @@ namespace RideVasil.Repositories.Interfaces
 
         Task AddAuditAsync(AdminAuditLog log);
 
+        // users whose temporary suspension has ended (SuspendedUntil in the past)
+        Task<List<User>> GetExpiredSuspensionsAsync(DateTime now);
+
+        // the admin who last did this action to this target (e.g. who suspended a user), or null
+        Task<Guid?> GetLastActingAdminAsync(string action, Guid targetId);
+
         Task<(List<AdminAuditRow> Items, int Total)> GetAuditLogAsync(int page, int pageSize);
     }
 }

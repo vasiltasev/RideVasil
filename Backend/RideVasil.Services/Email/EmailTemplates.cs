@@ -25,6 +25,15 @@ namespace RideVasil.Services.Email
             link: link,
             note: "This link works once and expires in 1 hour. If you didn't ask for this, you can ignore this email: your password stays the same.");
 
+        // a message an admin sent to one user (also shown under the bell)
+        public static EmailContent AdminMessage(string firstName, string message, string link) => Build(
+            subject: "A message from Ride Fixer",
+            firstName: firstName,
+            intro: message,
+            button: "Open Ride Fixer",
+            link: link,
+            note: "This message was sent to you by the Ride Fixer team. You can also find it under the bell in the app.");
+
         private static EmailContent Build(string subject, string firstName, string intro, string button, string link, string note)
         {
             var name = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(firstName) ? "there" : firstName);

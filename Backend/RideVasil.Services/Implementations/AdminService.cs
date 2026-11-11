@@ -26,6 +26,9 @@ namespace RideVasil.Services.Implementations
         public const string DismissReport = "DismissReport";
         public const string CreateAdmin = "CreateAdmin";
         public const string RemoveAdmin = "RemoveAdmin";
+        public const string SuspensionEnded = "SuspensionEnded";
+        public const string MessageUser = "MessageUser";
+        public const string EditUser = "EditUser";
     }
 
     public class AdminService : IAdminService
@@ -33,6 +36,7 @@ namespace RideVasil.Services.Implementations
         private const int MaxPageSize = 100;
         private const int MaxReasonLength = 200;
         private const int MaxAnnouncementLength = 250;
+        private const int MaxSuspensionDays = 365;
 
         private readonly IAdminRepository _adminRepository;
         private readonly IUserRepository _userRepository;
@@ -43,6 +47,7 @@ namespace RideVasil.Services.Implementations
         private readonly IAccountClosureService _accountClosureService;
         private readonly IWaitlistService _waitlistService;
         private readonly IRealtimeNotifier _realtimeNotifier;
+        private readonly IAccountEmailService _accountEmailService;
 
         public AdminService(
             IAdminRepository adminRepository,
@@ -53,8 +58,10 @@ namespace RideVasil.Services.Implementations
             INotificationService notificationService,
             IAccountClosureService accountClosureService,
             IWaitlistService waitlistService,
-            IRealtimeNotifier realtimeNotifier)
+            IRealtimeNotifier realtimeNotifier,
+            IAccountEmailService accountEmailService)
         {
+            _accountEmailService = accountEmailService;
             _realtimeNotifier = realtimeNotifier;
             _accountClosureService = accountClosureService;
             _waitlistService = waitlistService;
@@ -172,6 +179,7 @@ namespace RideVasil.Services.Implementations
                 ProfilePictureUrl = item.ProfilePictureUrl,
                 CreatedAt = item.CreatedAt,
                 IsSuspended = item.IsSuspended,
+                SuspendedUntil = item.SuspendedUntil,
                 IsDeleted = item.IsDeleted,
                 RidesAsDriver = item.RidesAsDriver,
                 RidesAsPassenger = item.RidesAsPassenger,
@@ -213,21 +221,26 @@ namespace RideVasil.Services.Implementations
             };
         }
 
-        public async Task SuspendUserAsync(Guid adminId, Guid userId, string? reason)
+        public async Task SuspendUserAsync(Guid adminId, Guid userId, string? reason, int? days)
         {
             var user = await GetMemberAsync(userId);
 
             if (user.IsSuspended)
                 throw new BadRequestException("User is already suspended");
 
+            if (days != null && (days < 1 || days > MaxSuspensionDays))
+                throw new BadRequestException($"Suspension length must be 1-{MaxSuspensionDays} days, or empty for 'until lifted'");
+
             user.IsSuspended = true;
             user.SuspendedAt = DateTime.UtcNow;
+            user.SuspendedUntil = days == null ? null : DateTime.UtcNow.AddDays(days.Value);
             await _userRepository.UpdateAsync(user);
 
             // log them out everywhere; their current login token stops working on the next request too
             await _refreshTokenRepository.RevokeAllForUserAsync(userId);
 
-            await AuditAsync(adminId, AdminActions.SuspendUser, "User", userId, Describe(user) + ReasonSuffix(reason));
+            var length = days == null ? " - until lifted" : $" - for {days} day{(days == 1 ? "" : "s")} (until {LocalDateTime(user.SuspendedUntil!.Value)})";
+            await AuditAsync(adminId, AdminActions.SuspendUser, "User", userId, Describe(user) + length + ReasonSuffix(reason));
         }
 
         public async Task UnsuspendUserAsync(Guid adminId, Guid userId)
@@ -239,9 +252,98 @@ namespace RideVasil.Services.Implementations
 
             user.IsSuspended = false;
             user.SuspendedAt = null;
+            user.SuspendedUntil = null;
             await _userRepository.UpdateAsync(user);
 
             await AuditAsync(adminId, AdminActions.UnsuspendUser, "User", userId, Describe(user));
+        }
+
+        public async Task<int> LiftExpiredSuspensionsAsync()
+        {
+            var expired = await _adminRepository.GetExpiredSuspensionsAsync(DateTime.UtcNow);
+
+            foreach (var user in expired)
+            {
+                user.IsSuspended = false;
+                user.SuspendedAt = null;
+                user.SuspendedUntil = null;
+                await _userRepository.UpdateAsync(user);
+
+                await _notificationService.NotifyAsync(new[] { user.Id }, NotificationTypes.AccountReactivated,
+                    "Your suspension has ended. Your account is active again.", "/", null);
+
+                // logged under the admin who suspended them (the audit log needs an admin)
+                var suspendedBy = await _adminRepository.GetLastActingAdminAsync(AdminActions.SuspendUser, user.Id);
+                if (suspendedBy != null)
+                    await AuditAsync(suspendedBy.Value, AdminActions.SuspensionEnded, "User", user.Id, Describe(user) + " - temporary suspension ended automatically");
+            }
+
+            return expired.Count;
+        }
+
+        public async Task SendUserMessageAsync(Guid adminId, Guid userId, UserMessageRequest request)
+        {
+            var user = await GetMemberAsync(userId);
+            var text = request.Message?.Trim() ?? "";
+
+            if (text.Length == 0)
+                throw new BadRequestException("Message text is required");
+
+            if (text.Length > MaxAnnouncementLength)
+                throw new BadRequestException($"Message can be at most {MaxAnnouncementLength} characters");
+
+            var link = string.IsNullOrWhiteSpace(request.Link) ? null : request.Link.Trim();
+
+            // only pages inside the app, e.g. "/help-safety"
+            if (link != null && (!link.StartsWith('/') || link.StartsWith("//") || link.Length > 200))
+                throw new BadRequestException("Link must be a page of the app, e.g. /help-safety");
+
+            await _notificationService.NotifyAsync(new[] { userId }, NotificationTypes.AdminMessage, $"Message from Ride Fixer: {text}", link, null);
+
+            // also by email (sent in the background; a failed email doesn't undo the notification)
+            await _accountEmailService.SendAdminMessageAsync(user, text, link);
+
+            await AuditAsync(adminId, AdminActions.MessageUser, "User", userId, $"{Describe(user)}: {text}");
+        }
+
+        public async Task UpdateUserAsync(Guid adminId, Guid userId, UpdateUserRequest request)
+        {
+            var user = await GetMemberAsync(userId);
+
+            // the same rules as registering
+            var name = InputRules.Name(request.Name, "First name");
+            var lastName = InputRules.Name(request.LastName, "Last name");
+            var phone = InputRules.Phone(request.Phone);
+            var dateOfBirth = InputRules.DateOfBirth(request.DateOfBirth);
+
+            if (!Enum.IsDefined(request.Gender))
+                throw new BadRequestException("Please choose a gender");
+
+            var changes = new List<string>();
+            void Track(string field, string before, string after)
+            {
+                if (before != after) changes.Add($"{field}: {before} -> {after}");
+            }
+
+            Track("first name", user.Name, name);
+            Track("last name", user.LastName, lastName);
+            Track("phone", user.Phone, phone);
+            Track("gender", user.Gender.ToString(), request.Gender.ToString());
+            Track("date of birth", user.DateOfBirth.ToString("yyyy-MM-dd"), dateOfBirth.ToString("yyyy-MM-dd"));
+
+            if (changes.Count == 0)
+                throw new BadRequestException("Nothing was changed");
+
+            var before = Describe(user);
+
+            user.Name = name;
+            user.LastName = lastName;
+            user.Phone = phone;
+            user.Gender = request.Gender;
+            user.DateOfBirth = dateOfBirth;
+            await _userRepository.UpdateAsync(user);
+
+            await AuditAsync(adminId, AdminActions.EditUser, "User", userId, $"{before} - {string.Join("; ", changes)}");
         }
 
         public async Task<ResetPasswordResponse> ResetPasswordAsync(Guid adminId, Guid userId)
@@ -635,6 +737,10 @@ namespace RideVasil.Services.Implementations
 
         private static string Describe(User user) => $"{FullName(user)} ({user.Email})";
 
+        // e.g. "18 Nov 2026, 14:30" in North Macedonian time
+        private static string LocalDateTime(DateTime utc) =>
+            LocalTime.FromUtc(utc).ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
         private static (int Page, int PageSize) Paging(int page, int pageSize)
         {
             return (Math.Max(page, 1), Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, MaxPageSize));
@@ -659,6 +765,7 @@ namespace RideVasil.Services.Implementations
                 ProfilePictureUrl = u.ProfilePictureUrl,
                 CreatedAt = u.CreatedAt,
                 IsSuspended = u.IsSuspended,
+                SuspendedUntil = u.SuspendedUntil,
                 IsDeleted = u.IsDeleted,
                 RidesAsDriver = row.RidesAsDriver,
                 RidesAsPassenger = row.RidesAsPassenger,

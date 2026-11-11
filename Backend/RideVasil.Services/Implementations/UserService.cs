@@ -152,8 +152,19 @@ namespace RideVasil.Services.Implementations
             return null;
 
         // only after the right password, so this doesn't reveal which emails exist
+        if (user.IsSuspended && user.SuspendedUntil != null && user.SuspendedUntil <= DateTime.UtcNow)
+        {
+            // the temporary suspension is over; the background job may not have run yet
+            user.IsSuspended = false;
+            user.SuspendedAt = null;
+            user.SuspendedUntil = null;
+            await _userRepository.UpdateAsync(user);
+        }
+
         if (user.IsSuspended)
-            throw new ForbiddenException("This account has been suspended. Please contact Ride Fixer support.");
+            throw new ForbiddenException(user.SuspendedUntil == null
+                ? "This account has been suspended. Please contact Ride Fixer support."
+                : $"This account is suspended until {LocalTime.FromUtc(user.SuspendedUntil.Value).ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)}. Please contact Ride Fixer support if you have questions.");
 
         await _refreshTokenRepository.DeleteOldForUserAsync(user.Id);
 

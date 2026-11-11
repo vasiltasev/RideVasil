@@ -17,9 +17,19 @@ namespace RideVasil.Services.Interfaces
 
         Task<AdminUserDetail> GetUserAsync(Guid userId);
 
-        Task SuspendUserAsync(Guid adminId, Guid userId, string? reason);
+        // days = 1-365 for a temporary suspension, null = until lifted
+        Task SuspendUserAsync(Guid adminId, Guid userId, string? reason, int? days);
 
         Task UnsuspendUserAsync(Guid adminId, Guid userId);
+
+        // background job: lifts temporary suspensions that have ended; returns how many
+        Task<int> LiftExpiredSuspensionsAsync();
+
+        // a message to one user (notification + email)
+        Task SendUserMessageAsync(Guid adminId, Guid userId, UserMessageRequest request);
+
+        // correct a user's name, phone, gender or date of birth
+        Task UpdateUserAsync(Guid adminId, Guid userId, UpdateUserRequest request);
 
         Task<ResetPasswordResponse> ResetPasswordAsync(Guid adminId, Guid userId);
 
