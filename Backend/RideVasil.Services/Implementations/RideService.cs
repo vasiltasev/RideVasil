@@ -394,19 +394,23 @@ namespace RideVasil.Services.Implementations
             if (request.MinDriverRating.HasValue && (request.MinDriverRating < 1 || request.MinDriverRating > 5))
                 throw new BadRequestException("Driver rating must be between 1 and 5");
 
-            DateTime? departureDateUtc = null;
+            // the user picks a day as they see it (North Macedonian time), so search from that local
+            // midnight to the next one, converted to UTC (a day is 23 or 25 hours when the clocks change)
+            DateTime? departureFromUtc = null;
+            DateTime? departureToUtc = null;
 
             if (request.DepartureDate.HasValue)
             {
-                departureDateUtc = DateTime.SpecifyKind(
-                    request.DepartureDate.Value,
-                    DateTimeKind.Utc);
+                var day = DateOnly.FromDateTime(request.DepartureDate.Value);
+                departureFromUtc = LocalTime.StartOfDayUtc(day);
+                departureToUtc = LocalTime.StartOfDayUtc(day.AddDays(1));
             }
 
             var rides = await _rideRepository.SearchAsync(
                 request.FromCityId,
                 request.ToCityId,
-                departureDateUtc,
+                departureFromUtc,
+                departureToUtc,
                 RideStatus.Active,
                 request.DriverGender,
                 request.SortBy,

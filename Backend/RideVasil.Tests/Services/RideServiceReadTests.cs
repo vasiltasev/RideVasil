@@ -63,7 +63,7 @@ namespace RideVasil.Tests.Services
         private static RideSearchRequest Search() => new() { FromCityId = 1, ToCityId = 2 };
 
         private void SearchReturns(params Ride[] rides) =>
-            _rides.SearchAsync(default, default, default, default, default, default, default, default, default, default, default, default, default)
+            _rides.SearchAsync(default, default, default, default, default, default, default, default, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(rides.ToList());
 
         [Fact]
@@ -109,8 +109,10 @@ namespace RideVasil.Tests.Services
 
             await _service.SearchAsync(request, _me);
 
+            // 14 Nov in Skopje (UTC+1 in winter) = from 13 Nov 23:00 UTC to 14 Nov 23:00 UTC
             await _rides.Received(1).SearchAsync(1, 2,
-                Arg.Is<DateTime?>(d => d == new DateTime(2026, 11, 14) && d!.Value.Kind == DateTimeKind.Utc),
+                new DateTime(2026, 11, 13, 23, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 11, 14, 23, 0, 0, DateTimeKind.Utc),
                 RideStatus.Active, 1, "price", "asc", 2, 500m, 4.0, 2, 20, _me);
         }
 
@@ -127,7 +129,7 @@ namespace RideVasil.Tests.Services
 
             await _service.SearchAsync(request, _me);
 
-            await _rides.Received(1).SearchAsync(1, 2, null, RideStatus.Active, null, null, null, null, null, null, expectedPage, expectedSize, _me);
+            await _rides.Received(1).SearchAsync(1, 2, null, null, RideStatus.Active, null, null, null, null, null, null, expectedPage, expectedSize, _me);
         }
 
         [Theory]

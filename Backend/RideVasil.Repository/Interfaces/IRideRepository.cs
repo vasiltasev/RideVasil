@@ -9,7 +9,7 @@ namespace RideVasil.Repositories.Interfaces
     public interface IRideRepository
     {
         Task<Ride?> GetByIdAsync(Guid id);
-        Task<List<Ride>> SearchAsync(int fromCityId, int toCityId, DateTime? departureDate, RideStatus? status, int? driverGender, string? sortBy,
+        Task<List<Ride>> SearchAsync(int fromCityId, int toCityId, DateTime? departureFromUtc, DateTime? departureToUtc, RideStatus? status, int? driverGender, string? sortBy,
         string? sortOrder,
         int? minSeats,
         decimal? maxPrice,

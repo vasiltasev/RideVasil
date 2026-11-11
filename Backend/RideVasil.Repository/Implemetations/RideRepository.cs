@@ -41,7 +41,8 @@ namespace RideVasil.Repositories.Implementations
         public async Task<List<Ride>> SearchAsync(
     int fromCityId,
     int toCityId,
-    DateTime? departureDate,
+    DateTime? departureFromUtc,
+    DateTime? departureToUtc,
     RideStatus? status,
     int? driverGender,
     string? sortBy,
@@ -89,15 +90,15 @@ namespace RideVasil.Repositories.Implementations
             if (toCityId > 0)
                 query = query.Where(r => r.ToCityId == toCityId);
 
-            // Date filtering
-            if (departureDate.HasValue)
+            // Date filtering: the service passes the UTC start and end of the local day the user picked
+            if (departureFromUtc.HasValue && departureToUtc.HasValue)
             {
-                var date = departureDate.Value.Date;
-                var nextDate = date.AddDays(1);
+                var from = departureFromUtc.Value;
+                var to = departureToUtc.Value;
 
                 query = query.Where(r =>
-                    r.DepartureTime >= date &&
-                    r.DepartureTime < nextDate);
+                    r.DepartureTime >= from &&
+                    r.DepartureTime < to);
             }
 
             

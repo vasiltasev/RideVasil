@@ -413,3 +413,7 @@ app.MapControllers();
 app.MapHub<RideHub>("/hubs/ride");
 
 app.Run();
+
+// lets the integration tests start this app (WebApplicationFactory<Program>); top-level
+// statements otherwise make the Program class invisible to other projects
+public partial class Program { }

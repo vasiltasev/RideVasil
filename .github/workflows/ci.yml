@@ -31,8 +31,12 @@ jobs:
       - name: Build
         run: dotnet build RideVasil.slnx -c Release --no-restore -warnaserror   # any new warning fails the build
 
-      - name: Run the tests
+      - name: Run the unit tests
         run: dotnet test RideVasil.Tests/RideVasil.Tests.csproj -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      # starts a throwaway PostgreSQL in Docker (GitHub's Ubuntu machines have Docker built in)
+      - name: Run the integration tests
+        run: dotnet test RideVasil.IntegrationTests/RideVasil.IntegrationTests.csproj -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults
 
       - name: Keep the coverage report
         if: always()            # also when the tests failed

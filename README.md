@@ -118,17 +118,39 @@ The backend only accepts requests from the addresses in `Cors:AllowedOrigins` (p
 
 ## Tests
 
+There are two kinds of tests.
+
+**Unit tests** (`Backend/RideVasil.Tests`): each service on its own, with a fake database.
+
 ```bash
 cd Backend
 dotnet test RideVasil.Tests/RideVasil.Tests.csproj
 ```
 
-- **456 unit tests** covering the business rules of every service, plus validation, email templates,
+- **458 unit tests** covering the business rules of every service, plus validation, email templates,
   time zones (North Macedonian summer and winter time) and the error middleware
 - **93% line coverage** of the Services project
 - Repositories are replaced with NSubstitute mocks, so the tests need no database and run in a few seconds
 - Time comes from an injected `TimeProvider`, so tests use a fixed clock instead of the real one
-- Coverage report: add `--collect:"XPlat Code Coverage"`
 
-Every push to `main` runs the CI workflow (`.github/workflows/ci.yml`): it builds the backend and runs
-all tests, and lints and builds the frontend.
+**Integration tests** (`Backend/RideVasil.IntegrationTests`): real HTTP requests to the real app,
+connected to a real PostgreSQL. **Docker must be running.**
+
+```bash
+cd Backend
+dotnet test RideVasil.IntegrationTests/RideVasil.IntegrationTests.csproj
+```
+
+- **42 integration tests**: account flows (email confirmation, refresh tokens, the login rate limit),
+  authorization (401/403, suspended and closed accounts, forged tokens), ride search in real SQL,
+  two passengers taking the last seat at the same moment, double-click protection, cascading deletes
+  and the error format
+- `WebApplicationFactory` starts the app in memory; Testcontainers starts a throwaway PostgreSQL in
+  Docker and removes it afterwards, so your own database is never touched
+- About 40 seconds per run, most of it starting PostgreSQL
+
+Coverage report for either: add `--collect:"XPlat Code Coverage"`.
+
+Every push to `main` runs the CI workflow (`.github/workflows/ci.yml`): it builds the backend (any
+compiler warning fails the build), runs the unit tests and the integration tests, and lints and
+builds the frontend.

@@ -51,6 +51,22 @@ namespace RideVasil.Tests.Helpers
         }
 
         [Fact]
+        public void A_local_day_starts_at_23_00_UTC_in_winter_and_22_00_UTC_in_summer()
+        {
+            Assert.Equal(new DateTime(2026, 11, 13, 23, 0, 0, DateTimeKind.Utc), LocalTime.StartOfDayUtc(new DateOnly(2026, 11, 14)));
+            Assert.Equal(new DateTime(2026, 7, 13, 22, 0, 0, DateTimeKind.Utc), LocalTime.StartOfDayUtc(new DateOnly(2026, 7, 14)));
+            Assert.Equal(DateTimeKind.Utc, LocalTime.StartOfDayUtc(new DateOnly(2026, 7, 14)).Kind);
+        }
+
+        [Fact]
+        public void The_day_the_clocks_jump_forward_is_23_hours_long()
+        {
+            var length = LocalTime.StartOfDayUtc(new DateOnly(2026, 3, 30)) - LocalTime.StartOfDayUtc(new DateOnly(2026, 3, 29));
+
+            Assert.Equal(TimeSpan.FromHours(23), length);
+        }
+
+        [Fact]
         public void The_time_zone_is_found_on_this_machine()
         {
             // Linux/Docker calls it "Europe/Skopje", Windows "Central European Standard Time";
