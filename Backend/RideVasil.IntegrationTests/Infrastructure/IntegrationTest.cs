@@ -141,6 +141,30 @@ namespace RideVasil.IntegrationTests.Infrastructure
             return await db.RideRequests.Where(r => r.RideId == rideId && r.PassengerId == passengerId).Select(r => r.Id).SingleAsync();
         }
 
+        // the notifications a user has, newest first, straight from the database
+        protected async Task<List<RideVasil.Domain.Models.Notification>> NotificationsOf(Guid userId)
+        {
+            await using var db = Factory.NewDbContext();
+            return await db.Notifications.Where(n => n.UserId == userId).OrderByDescending(n => n.CreatedAt).ToListAsync();
+        }
+
+        // moves a ride's departure (rides can't be created in the past through the API)
+        protected async Task SetDepartureAsync(Guid rideId, DateTime departureUtc)
+        {
+            await using var db = Factory.NewDbContext();
+            await db.Rides.Where(r => r.Id == rideId).ExecuteUpdateAsync(s => s.SetProperty(r => r.DepartureTime, departureUtc));
+        }
+
+        protected async Task CompleteRideAsync(TestUser driver, Guid rideId) =>
+            await EnsureSuccess(await driver.Client.PostAsync($"/api/rides/{rideId}/complete", null));
+
+        // calls an app service directly, e.g. what a background job would run
+        protected async Task<T> WithService<TService, T>(Func<TService, Task<T>> action) where TService : notnull
+        {
+            using var scope = Factory.Services.CreateScope();
+            return await action(scope.ServiceProvider.GetRequiredService<TService>());
+        }
+
         protected static async Task<JsonElement> Json(HttpResponseMessage response) =>
             await response.Content.ReadFromJsonAsync<JsonElement>();
 

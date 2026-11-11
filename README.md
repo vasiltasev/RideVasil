@@ -141,13 +141,16 @@ cd Backend
 dotnet test RideVasil.IntegrationTests/RideVasil.IntegrationTests.csproj
 ```
 
-- **42 integration tests**: account flows (email confirmation, refresh tokens, the login rate limit),
-  authorization (401/403, suspended and closed accounts, forged tokens), ride search in real SQL,
-  two passengers taking the last seat at the same moment, double-click protection, cascading deletes
-  and the error format
+- **105 integration tests** covering every area of the app: account flows (email confirmation,
+  password reset, refresh tokens, the login rate limit), authorization (401/403, suspended and closed
+  accounts, forged tokens), the ride lifecycle and seat requests, ride search in real SQL, two
+  passengers taking the last seat at the same moment, ratings, waiting lists, ride alerts,
+  notifications, chat, blocks, saved cars, profile pictures, the admin panel, the background jobs,
+  live updates through SignalR, CORS and the error format
+- 94% of the controllers and 88% of the repository code (the real SQL) run during these tests
 - `WebApplicationFactory` starts the app in memory; Testcontainers starts a throwaway PostgreSQL in
   Docker and removes it afterwards, so your own database is never touched
-- About 40 seconds per run, most of it starting PostgreSQL
+- About 2 minutes per run
 
 Coverage report for either: add `--collect:"XPlat Code Coverage"`.
 
