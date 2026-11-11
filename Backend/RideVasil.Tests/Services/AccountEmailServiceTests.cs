@@ -314,5 +314,28 @@ namespace RideVasil.Tests.Services
             Assert.Equal(InvalidLink, ex.Message);
             await _users.DidNotReceive().UpdateAsync(Arg.Any<User>());
         }
+
+        // ================================================================== a message from an admin
+
+        [Fact]
+        public async Task An_admin_message_is_emailed_with_a_link_into_the_app()
+        {
+            await _service.SendAdminMessageAsync(_ana, "Please be on time.", "/help-safety");
+
+            var email = Assert.Single(await _emails.WaitForAsync(1));
+            Assert.Equal("ana@example.com", email.To);
+            Assert.Equal("A message from Ride Fixer", email.Subject);
+            Assert.Contains("Please be on time.", email.Text);
+            Assert.Contains("http://localhost:5173/help-safety", email.Text);
+        }
+
+        [Fact]
+        public async Task An_admin_message_without_a_link_opens_the_home_page()
+        {
+            await _service.SendAdminMessageAsync(_ana, "Hello", null);
+
+            var email = Assert.Single(await _emails.WaitForAsync(1));
+            Assert.Contains("Open Ride Fixer: http://localhost:5173/", email.Text);
+        }
     }
 }

@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RideVasil.Services\RideVasil.Services.csproj" />
+    <ProjectReference Include="..\RideVasil.Web\RideVasil.Web.csproj" />
   </ItemGroup>
 
 </Project>

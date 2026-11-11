@@ -348,7 +348,11 @@ namespace RideVasil.Services.Implementations
 
             var passengerCompleted = await _rideRequestRepository.CountCompletedPassengerRidesAsync(id);
 
-            var age = UtcNow.Year - user.DateOfBirth.Year;
+            // full years: one less if this year's birthday (in local time) hasn't come yet
+            var today = LocalTime.FromUtc(UtcNow).Date;
+            var age = today.Year - user.DateOfBirth.Year;
+            if (user.DateOfBirth.Date > today.AddYears(-age))
+                age--;
 
             return new UserResponse
             {

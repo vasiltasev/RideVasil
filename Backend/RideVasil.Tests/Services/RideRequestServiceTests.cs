@@ -412,5 +412,102 @@ namespace RideVasil.Tests.Services
             var ex = await Assert.ThrowsAsync<BadRequestException>(() => _service.CancelByDriverAsync(request.Id, _driverId));
             Assert.Equal("This passenger already left the ride.", ex.Message);
         }
+
+        // ================================================================== the request lists
+
+        private static User Person(string name) => new() { Id = Guid.NewGuid(), Name = name, LastName = "Test" };
+
+        // a ride as the database loads it for the lists: cities, driver, requests with their passenger
+        private static Ride LoadedRide(User driver, params (User Passenger, RideRequestStatus Status)[] requests)
+        {
+            var ride = new Ride
+            {
+                Id = Guid.NewGuid(), DriverId = driver.Id, Driver = driver, Status = RideStatus.Active,
+                FromCityId = 1, ToCityId = 2, FromCity = new City { Id = 1, Name = "Skopje" }, ToCity = new City { Id = 2, Name = "Ohrid" }
+            };
+            foreach (var (passenger, status) in requests)
+                ride.RideRequests.Add(new RideRequest { Id = Guid.NewGuid(), RideId = ride.Id, Ride = ride, PassengerId = passenger.Id, Passenger = passenger, Status = status });
+            return ride;
+        }
+
+        [Fact]
+        public async Task My_requests_show_the_ride_driver_and_who_else_is_on_it()
+        {
+            var driver = Person("Marko");
+            var bojan = Person("Bojan");
+            var ride = LoadedRide(driver, (_passenger, RideRequestStatus.Pending), (bojan, RideRequestStatus.Accepted));
+            ride.ExternalPassengers.Add(new ExternalPassenger { Id = Guid.NewGuid(), Name = "Dimitar", LastName = "Iliev" });
+            var mine = ride.RideRequests.First();
+            _requests.GetByPassengerIdAsync(_passenger.Id).Returns(new List<RideRequest> { mine });
+
+            var item = Assert.Single(await _service.GetMyRequestsAsync(_passenger.Id));
+
+            Assert.Equal(mine.Id, item.Id);
+            Assert.Equal(RideRequestStatus.Pending, item.Status);
+            Assert.Equal(RideStatus.Active, item.RideStatus);
+            Assert.Equal("Skopje", item.FromCityName);
+            Assert.Equal("Marko", item.DriverName);
+            Assert.Equal("Bojan", Assert.Single(item.Passengers).Name);   // accepted passengers only
+            Assert.Equal("Dimitar", Assert.Single(item.ExternalPassengers).Name);
+        }
+
+        [Fact]
+        public async Task Requests_whose_ride_is_gone_are_skipped()
+        {
+            _requests.GetByPassengerIdAsync(_passenger.Id).Returns(new List<RideRequest> { new() { Id = Guid.NewGuid(), Ride = null! } });
+
+            Assert.Empty(await _service.GetMyRequestsAsync(_passenger.Id));
+        }
+
+        [Fact]
+        public async Task The_driver_sees_every_request_for_their_ride()
+        {
+            var driver = Person("Marko");
+            var bojan = Person("Bojan");
+            var ride = LoadedRide(driver, (_passenger, RideRequestStatus.Pending), (bojan, RideRequestStatus.Rejected));
+            _rides.GetByIdAsync(ride.Id).Returns(ride);
+            _requests.GetByRideIdAsync(ride.Id).Returns(ride.RideRequests.ToList());
+            _users.GetByIdAsync(bojan.Id).Returns(bojan);
+
+            var list = await _service.GetRequestsForRideAsync(ride.Id, driver.Id);
+
+            Assert.Equal(new[] { "Ana", "Bojan" }, list.Select(r => r.PassengerName));
+            Assert.Equal(new[] { RideRequestStatus.Pending, RideRequestStatus.Rejected }, list.Select(r => r.Status));
+        }
+
+        [Fact]
+        public async Task Only_the_driver_can_see_the_requests_for_a_ride()
+        {
+            var ride = LoadedRide(Person("Marko"));
+            _rides.GetByIdAsync(ride.Id).Returns(ride);
+
+            // 403 Forbidden: the ride exists, but it isn't yours
+            var ex = await Assert.ThrowsAsync<ForbiddenException>(() => _service.GetRequestsForRideAsync(ride.Id, _passenger.Id));
+
+            Assert.Equal("Not your ride", ex.Message);
+            await _requests.DidNotReceive().GetByRideIdAsync(Arg.Any<Guid>());
+        }
+
+        [Fact]
+        public async Task A_request_whose_passenger_is_missing_shows_unknown_instead_of_crashing()
+        {
+            var driver = Person("Marko");
+            var ride = LoadedRide(driver, (Person("Ghost"), RideRequestStatus.Pending));
+            _rides.GetByIdAsync(ride.Id).Returns(ride);
+            _requests.GetByRideIdAsync(ride.Id).Returns(ride.RideRequests.ToList());
+            // no _users setup for the passenger: the lookup finds nothing
+
+            var item = Assert.Single(await _service.GetRequestsForRideAsync(ride.Id, driver.Id));
+
+            Assert.Equal("Unknown", item.PassengerName);
+            Assert.Equal(ride.RideRequests.Single().PassengerId, item.PassengerId);
+        }
+
+        [Fact]
+        public async Task Requests_for_an_unknown_ride_say_not_found()
+        {
+            var ex = await Assert.ThrowsAsync<NotFoundException>(() => _service.GetRequestsForRideAsync(Guid.NewGuid(), _passenger.Id));
+            Assert.Equal("Ride not found", ex.Message);
+        }
     }
 }

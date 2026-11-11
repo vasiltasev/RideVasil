@@ -113,7 +113,7 @@ namespace RideVasil.Services.Implementations
                 throw new NotFoundException("Ride not found");
 
             if (ride.DriverId != userId)
-                throw new BadRequestException("Not your ride");
+                throw new ForbiddenException("Not your ride");
 
             var requests = await _rideRequestRepository.GetByRideIdAsync(rideId);
 
@@ -133,7 +133,7 @@ namespace RideVasil.Services.Implementations
                     Status = request.Status,
                     RideStatus = ride.Status,
                     DriverId = ride.Driver.Id,
-                    PassengerId = passenger.Id,
+                    PassengerId = request.PassengerId,
                     PassengerName = passenger?.Name ?? "Unknown",
                     PassengerLastName = passenger?.LastName ?? "Unknown",
                     PassengerProfilePictureUrl = passenger?.ProfilePictureUrl,

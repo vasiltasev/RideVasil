@@ -24,6 +24,11 @@ namespace RideVasil.Tests.Services
         private readonly IUserRepository _users = Substitute.For<IUserRepository>();
         private readonly IRefreshTokenRepository _refreshTokens = Substitute.For<IRefreshTokenRepository>();
         private readonly IAccountEmailService _accountEmails = Substitute.For<IAccountEmailService>();
+        private readonly IRatingService _ratingService = Substitute.For<IRatingService>();
+        private readonly IRideRepository _rides = Substitute.For<IRideRepository>();
+        private readonly IRideRequestRepository _requests = Substitute.For<IRideRequestRepository>();
+        private readonly IAccountClosureService _accountClosure = Substitute.For<IAccountClosureService>();
+        private readonly IFileStorage _files = Substitute.For<IFileStorage>();
         private readonly UserService _service;
         private readonly User _ana;
 
@@ -41,13 +46,13 @@ namespace RideVasil.Tests.Services
             _service = new UserService(
                 _users,
                 configuration,
-                Substitute.For<IRatingService>(),
-                Substitute.For<IRideRepository>(),
-                Substitute.For<IRideRequestRepository>(),
+                _ratingService,
+                _rides,
+                _requests,
                 _refreshTokens,
-                Substitute.For<IAccountClosureService>(),
+                _accountClosure,
                 _accountEmails,
-                Substitute.For<IFileStorage>(),
+                _files,
                 _clock);
 
             _ana = new User
@@ -328,6 +333,180 @@ namespace RideVasil.Tests.Services
 
             Assert.Equal("Admin account not created: Admin:Password must be at least 8 characters", result);
             await _users.DidNotReceive().AddAsync(Arg.Any<User>());
+        }
+
+        // ================================================================== profile picture
+
+        // the first bytes of a real PNG file: the type is detected from these, not from the file name
+        private static readonly byte[] PngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
+
+        private Task<string> UploadPicture(byte[] bytes, long? length = null) =>
+            _service.ChangeProfilePictureAsync(_ana.Id, new MemoryStream(bytes), length ?? bytes.Length);
+
+        [Fact]
+        public async Task A_new_picture_is_saved_and_only_then_the_old_one_deleted()
+        {
+            _ana.ProfilePictureUrl = "/uploads/old.png";
+            _files.SaveAsync(Arg.Any<Stream>(), ".png").Returns("/uploads/new.png");
+
+            var url = await UploadPicture(PngBytes);
+
+            Assert.Equal("/uploads/new.png", url);
+            Assert.Equal("/uploads/new.png", _ana.ProfilePictureUrl);
+            Received.InOrder(() =>
+            {
+                _users.UpdateAsync(_ana);
+                _files.Delete("/uploads/old.png");
+            });
+        }
+
+        [Fact]
+        public async Task A_file_that_isnt_an_image_is_refused_even_if_named_jpg()
+        {
+            var ex = await Assert.ThrowsAsync<BadRequestException>(() => UploadPicture(Encoding.UTF8.GetBytes("<?php echo 'hi'; ?>")));
+
+            Assert.Equal("Please upload a JPG, PNG or WEBP image", ex.Message);
+            await _files.DidNotReceive().SaveAsync(Arg.Any<Stream>(), Arg.Any<string>());
+        }
+
+        [Fact]
+        public async Task An_empty_or_too_big_file_is_refused()
+        {
+            Assert.Equal("File is required",
+                (await Assert.ThrowsAsync<BadRequestException>(() => UploadPicture(PngBytes, length: 0))).Message);
+            Assert.Equal("The image must be 5 MB or smaller",
+                (await Assert.ThrowsAsync<BadRequestException>(() => UploadPicture(PngBytes, length: 5 * 1024 * 1024 + 1))).Message);
+        }
+
+        [Fact]
+        public async Task If_saving_to_the_database_fails_the_new_file_is_removed_and_the_old_kept()
+        {
+            _ana.ProfilePictureUrl = "/uploads/old.png";
+            _files.SaveAsync(Arg.Any<Stream>(), ".png").Returns("/uploads/new.png");
+            _users.UpdateAsync(_ana).Returns(Task.FromException(new Exception("database down")));
+
+            await Assert.ThrowsAsync<Exception>(() => UploadPicture(PngBytes));
+
+            _files.Received(1).Delete("/uploads/new.png");
+            _files.DidNotReceive().Delete("/uploads/old.png");
+        }
+
+        [Fact]
+        public async Task A_closed_account_cant_change_its_picture()
+        {
+            _ana.IsDeleted = true;
+
+            await Assert.ThrowsAsync<NotFoundException>(() => UploadPicture(PngBytes));
+        }
+
+        // ================================================================== deleting my account
+
+        [Fact]
+        public async Task Deleting_my_account_with_the_right_password_closes_it()
+        {
+            _accountClosure.CloseAccountAsync(_ana).Returns("/uploads/ana.png");
+
+            var oldPicture = await _service.DeleteMyAccountAsync(_ana.Id, AnaPassword);
+
+            Assert.Equal("/uploads/ana.png", oldPicture);
+            await _accountClosure.Received(1).CloseAccountAsync(_ana);
+        }
+
+        [Theory]
+        [InlineData("wrong-password")]
+        [InlineData("")]
+        public async Task Deleting_my_account_needs_the_right_password(string password)
+        {
+            var ex = await Assert.ThrowsAsync<BadRequestException>(() => _service.DeleteMyAccountAsync(_ana.Id, password));
+
+            Assert.Equal("Password is incorrect", ex.Message);
+            await _accountClosure.DidNotReceive().CloseAccountAsync(Arg.Any<User>());
+        }
+
+        [Fact]
+        public async Task An_admin_cant_delete_their_account_this_way()
+        {
+            // admins are removed by another admin (Admins page), never by themselves
+            _ana.Role = UserRole.Admin;
+
+            await Assert.ThrowsAsync<NotFoundException>(() => _service.DeleteMyAccountAsync(_ana.Id, AnaPassword));
+            await _accountClosure.DidNotReceive().CloseAccountAsync(Arg.Any<User>());
+        }
+
+        // ================================================================== logout
+
+        [Fact]
+        public async Task Logging_out_revokes_the_refresh_token()
+        {
+            var stored = new RefreshToken { Id = Guid.NewGuid(), UserId = _ana.Id };
+            _refreshTokens.GetByHashAsync(Sha256("my-refresh-token")).Returns(stored);
+
+            await _service.LogoutAsync("my-refresh-token");
+
+            await _refreshTokens.Received(1).TryRevokeAsync(stored.Id);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("unknown-token")]
+        public async Task Logging_out_with_a_missing_or_unknown_token_does_nothing(string token)
+        {
+            await _service.LogoutAsync(token);   // no exception
+
+            await _refreshTokens.DidNotReceive().TryRevokeAsync(Arg.Any<Guid>());
+        }
+
+        // ================================================================== profiles
+
+        [Fact]
+        public async Task A_profile_shows_ratings_completed_rides_and_age()
+        {
+            _ana.DateOfBirth = new DateTime(1995, 5, 20, 0, 0, 0, DateTimeKind.Utc);   // birthday already passed this year
+            _ana.Gender = Gender.Female;
+            _ratingService.GetAverageForUserAsync(_ana.Id).Returns(4.5);
+            _ratingService.GetForUserAsync(_ana.Id).Returns(new List<RideVasil.Services.DTOs.Ratings.RatingResponse> { new(), new() });
+            _rides.CountCompletedDriverRidesAsync(_ana.Id).Returns(7);
+            _requests.CountCompletedPassengerRidesAsync(_ana.Id).Returns(3);
+
+            var profile = await _service.GetByIdAsync(_ana.Id);
+
+            Assert.Equal(4.5, profile.AverageRating);
+            Assert.Equal(2, profile.TotalRatings);
+            Assert.Equal(7, profile.DriverCompletedRides);
+            Assert.Equal(3, profile.PassengerCompletedRides);
+            Assert.Equal("Female", profile.Gender);
+            Assert.Equal(31, profile.Age);
+        }
+
+        // today is 11 Nov 2026 (fake clock)
+        [Theory]
+        [InlineData(1995, 5, 20, 31)]     // birthday already passed this year
+        [InlineData(1995, 11, 11, 31)]    // birthday today: the new age counts
+        [InlineData(1995, 11, 12, 30)]    // birthday tomorrow: still 30
+        [InlineData(1995, 12, 20, 30)]    // birthday later this year
+        public async Task The_age_counts_full_years(int year, int month, int day, int expectedAge)
+        {
+            _ana.DateOfBirth = new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Utc);
+            // a mock returns null for a List unless told otherwise; the profile counts the reviews
+            _ratingService.GetForUserAsync(_ana.Id).Returns(new List<RideVasil.Services.DTOs.Ratings.RatingResponse>());
+
+            Assert.Equal(expectedAge, (await _service.GetByIdAsync(_ana.Id)).Age);
+        }
+
+        [Fact]
+        public async Task Profiles_of_unknown_users_say_not_found()
+        {
+            await Assert.ThrowsAsync<NotFoundException>(() => _service.GetByIdAsync(Guid.NewGuid()));
+            await Assert.ThrowsAsync<NotFoundException>(() => _service.GetByEmailAsync("nobody@example.com"));
+        }
+
+        [Fact]
+        public async Task A_user_can_be_found_by_email()
+        {
+            var user = await _service.GetByEmailAsync("ana@example.com");
+
+            Assert.Equal(_ana.Id, user.Id);
+            Assert.Equal("Petrova", user.LastName);
         }
     }
 }
