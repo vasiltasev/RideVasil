@@ -29,6 +29,7 @@ namespace RideVasil.Services.Implementations
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly IRefreshTokenRepository _refreshTokenRepository;
         private readonly IAccountClosureService _accountClosureService;
+        private readonly IAccountEmailService _accountEmailService;
 
         // how long a refresh token stays valid (Jwt:RefreshTokenDays in appsettings, default 30)
         private int RefreshTokenDays =>
@@ -42,8 +43,10 @@ namespace RideVasil.Services.Implementations
     IRideRepository rideRepository,
     IRideRequestRepository rideRequestRepository,
     IRefreshTokenRepository refreshTokenRepository,
-    IAccountClosureService accountClosureService)
+    IAccountClosureService accountClosureService,
+    IAccountEmailService accountEmailService)
         {
+            _accountEmailService = accountEmailService;
             _accountClosureService = accountClosureService;
             _refreshTokenRepository = refreshTokenRepository;
             _userRepository = userRepository;
@@ -121,6 +124,9 @@ namespace RideVasil.Services.Implementations
 
                 throw;
             }
+
+            // "Confirm your email" (a failed email is logged; the user can press "Resend email")
+            await _accountEmailService.SendConfirmationToNewUserAsync(user);
         }
 
 
@@ -232,6 +238,8 @@ namespace RideVasil.Services.Implementations
                 Phone = "",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
                 Role = UserRole.Admin,
+                EmailConfirmed = true,
+                EmailConfirmedAt = DateTime.UtcNow,
                 DateOfBirth = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 CreatedAt = DateTime.UtcNow
             });
@@ -332,6 +340,7 @@ namespace RideVasil.Services.Implementations
                 DriverCompletedRides = driverCompleted,
                 PassengerCompletedRides = passengerCompleted,
                 IsDeleted = user.IsDeleted,
+                EmailConfirmed = user.EmailConfirmed,
 
 
             };

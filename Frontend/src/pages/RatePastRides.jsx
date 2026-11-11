@@ -9,8 +9,8 @@ import Card from "../components/ui/Card";
 import StarRating from "../components/ui/StarRating";
 import StatusBadge from "../components/ui/StatusBadge";
 import { LIMITS } from "../utils/validation";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 const SCORE_LABELS = { 1: "Poor", 2: "Fair", 3: "Good", 4: "Great ride", 5: "Excellent" };

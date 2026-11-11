@@ -61,7 +61,7 @@ function Register() {
         gender: parseInt(form.gender)
       });
 
-      navigate("/login", { state: { registered: true } });
+      navigate("/login", { state: { registered: true, email: form.email.trim() } });
     } catch (err) {
       if (err.response?.status === 400) {
         setError(err.response.data.message || "Invalid data");

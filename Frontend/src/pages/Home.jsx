@@ -9,8 +9,8 @@ import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
 import TextField from "../components/ui/TextField";
 import RideAlertPrompt from "../components/RideAlertPrompt";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 
 // "sortBy:sortOrder" values; "" = backend default (earliest departure first)
 const SORT_OPTIONS = [

@@ -12,8 +12,8 @@ import RouteMap from "../components/ui/RouteMap";
 import StatusBadge from "../components/ui/StatusBadge";
 import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
 import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function UpcomingRides() {

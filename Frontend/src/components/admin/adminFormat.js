@@ -1,6 +1,6 @@
+import { API_HOST } from "../../config";
 // Shared helpers for the admin pages
 
-const API_HOST = "https://localhost:7261";
 
 export const photo = (url) => (url ? `${API_HOST}${url}` : null);
 

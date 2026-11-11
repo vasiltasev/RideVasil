@@ -9,8 +9,8 @@ import Card from "../components/ui/Card";
 import StarRating from "../components/ui/StarRating";
 import ReportUserDialog from "../components/ReportUserDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function UserReviews() {

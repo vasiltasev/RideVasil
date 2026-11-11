@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using RideVasil.Services.DTOs.Users;
@@ -14,9 +13,11 @@ namespace RideVasil.Web.Controllers
     {
         private readonly IUserService _userService;
         private readonly IWebHostEnvironment _environment;
+        private readonly IAccountEmailService _accountEmailService;
 
-        public UsersController(IUserService userService, IWebHostEnvironment environment)
+        public UsersController(IUserService userService, IWebHostEnvironment environment, IAccountEmailService accountEmailService)
         {
+            _accountEmailService = accountEmailService;
             _userService = userService;
             _environment = environment;
         }
@@ -45,6 +46,49 @@ namespace RideVasil.Web.Controllers
                 return Unauthorized("Invalid credentials");
 
             return Ok(response);
+        }
+
+        // POST: api/users/confirm-email - the link from the "Confirm your email" message
+        [HttpPost("confirm-email")]
+        [EnableRateLimiting(RateLimitPolicies.EmailLinks)]
+        public async Task<ActionResult<MessageResponse>> ConfirmEmail([FromBody] ConfirmEmailRequest request)
+        {
+            await _accountEmailService.ConfirmEmailAsync(request.Token);
+
+            return Ok(new MessageResponse { Message = "Your email is confirmed. You can now create rides and request seats." });
+        }
+
+        // POST: api/users/send-confirmation - the "Resend email" button (signed in, email not confirmed yet)
+        [Authorize]
+        [HttpPost("send-confirmation")]
+        [EnableRateLimiting(RateLimitPolicies.EmailLinks)]
+        public async Task<ActionResult<MessageResponse>> SendConfirmation()
+        {
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var message = await _accountEmailService.ResendConfirmationAsync(userId);
+
+            return Ok(new MessageResponse { Message = message });
+        }
+
+        // POST: api/users/forgot-password - always the same answer, whether the email is registered or not
+        [HttpPost("forgot-password")]
+        [EnableRateLimiting(RateLimitPolicies.EmailLinks)]
+        public async Task<ActionResult<MessageResponse>> ForgotPassword([FromBody] ForgotPasswordRequest request)
+        {
+            await _accountEmailService.RequestPasswordResetAsync(request.Email);
+
+            return Ok(new MessageResponse { Message = "If an account exists for that email, we sent a link to reset the password. Check your inbox and spam folder." });
+        }
+
+        // POST: api/users/reset-password - the link from the "Reset your password" message
+        [HttpPost("reset-password")]
+        [EnableRateLimiting(RateLimitPolicies.EmailLinks)]
+        public async Task<ActionResult<MessageResponse>> ResetPassword([FromBody] ResetPasswordRequest request)
+        {
+            await _accountEmailService.ResetPasswordAsync(request.Token, request.NewPassword);
+
+            return Ok(new MessageResponse { Message = "Your password was changed. You can now log in with the new password." });
         }
 
         // POST: api/users/refresh - new login token from a refresh token (no Authorization header needed)

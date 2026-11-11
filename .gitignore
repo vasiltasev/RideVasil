@@ -18,3 +18,10 @@ obj/
 # OS
 .DS_Store
 Thumbs.db
+
+# Claude Design sync (generated)
+.ds-sync/
+ds-bundle/
+.design-sync/.cache/
+.design-sync/learnings/
+.design-sync/node_modules

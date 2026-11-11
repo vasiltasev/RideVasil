@@ -11,6 +11,8 @@ function Login() {
   const location = useLocation();
   const justRegistered = location.state?.registered === true;
   const accountDeleted = location.state?.accountDeleted === true;
+  const registeredEmail = location.state?.email;
+  const passwordReset = location.state?.passwordReset === true;
 
   const [form, setForm] = useState({
     email: "",
@@ -81,7 +83,13 @@ function Login() {
 
           {justRegistered && (
             <div role="status" style={successBox}>
-              Account created. You can log in now.
+              Account created. We sent a confirmation link to {registeredEmail || "your email"}: open it to start creating rides and requesting seats. You can log in now.
+            </div>
+          )}
+
+          {passwordReset && (
+            <div role="status" style={successBox}>
+              Your password was changed. Log in with your new password.
             </div>
           )}
 
@@ -130,8 +138,7 @@ function Login() {
           </div>
 
           <div style={forgotRow}>
-            {/* not implemented yet */}
-            <button type="button" className="rf-link" style={{ ...linkButton, color: "#A0522D" }}>
+            <button type="button" className="rf-link" onClick={() => navigate("/forgot-password")} style={{ ...linkButton, color: "#A0522D" }}>
               Forgot password?
             </button>
           </div>

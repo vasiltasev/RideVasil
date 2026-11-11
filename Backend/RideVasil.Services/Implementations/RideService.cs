@@ -54,6 +54,8 @@ namespace RideVasil.Services.Implementations
 
         public async Task<Guid> CreateAsync(CreateRideRequest request, Guid driverId)
         {
+            await EmailConfirmation.EnsureConfirmedAsync(_userRepository, driverId);
+
             if (await _cityRepository.GetByIdAsync(request.FromCityId) == null || await _cityRepository.GetByIdAsync(request.ToCityId) == null)
                 throw new BadRequestException("Please choose both cities from the list");
 

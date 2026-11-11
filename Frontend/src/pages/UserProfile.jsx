@@ -13,8 +13,8 @@ import { LIMITS, passwordError } from "../utils/validation";
 import BlockedUsersCard from "../components/BlockedUsersCard";
 import MyCarsCard from "../components/MyCarsCard";
 import DeleteAccountCard from "../components/DeleteAccountCard";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 
 export default function UserProfile() {
   const navigate = useNavigate();

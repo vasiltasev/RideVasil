@@ -12,6 +12,7 @@ namespace RideVasil.Services.Implementations
     public class WaitlistService : IWaitlistService
     {
         private readonly IWaitlistRepository _waitlistRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IRideRepository _rideRepository;
         private readonly IRideRequestRepository _rideRequestRepository;
         private readonly IUserBlockRepository _blockRepository;
@@ -22,8 +23,10 @@ namespace RideVasil.Services.Implementations
             IRideRepository rideRepository,
             IRideRequestRepository rideRequestRepository,
             IUserBlockRepository blockRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IUserRepository userRepository)
         {
+            _userRepository = userRepository;
             _waitlistRepository = waitlistRepository;
             _rideRepository = rideRepository;
             _rideRequestRepository = rideRequestRepository;
@@ -33,6 +36,8 @@ namespace RideVasil.Services.Implementations
 
         public async Task<WaitlistJoinResponse> JoinAsync(Guid userId, Guid rideId)
         {
+            await EmailConfirmation.EnsureConfirmedAsync(_userRepository, userId);
+
             var ride = await _rideRepository.GetByIdAsync(rideId) ?? throw new NotFoundException("Ride not found");
 
             if (ride.Status != RideStatus.Active || ride.DepartureTime <= DateTime.UtcNow)

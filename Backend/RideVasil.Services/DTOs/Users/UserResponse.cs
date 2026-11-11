@@ -28,4 +28,7 @@ public class UserResponse
     // account closed by an admin (shown as "Deleted user")
     public bool IsDeleted { get; set; }
 
+    // false until the user clicks the link in the "Confirm your email" message
+    public bool EmailConfirmed { get; set; }
+
 }

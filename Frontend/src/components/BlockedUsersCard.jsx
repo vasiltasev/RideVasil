@@ -4,8 +4,8 @@ import api from "../api/axios";
 import Avatar from "./ui/Avatar";
 import Button from "./ui/Button";
 import Card from "./ui/Card";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 // "Blocked users" card on Profile: who you blocked, with Unblock

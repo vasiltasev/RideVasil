@@ -7,8 +7,8 @@ import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 const formatDeparture = (value) => {

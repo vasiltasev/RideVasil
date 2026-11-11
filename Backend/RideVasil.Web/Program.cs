@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -124,6 +125,29 @@ builder.Services.AddScoped<IRideAlertService, RideAlertService>();
 builder.Services.AddScoped<IWaitlistService, WaitlistService>();
 builder.Services.AddScoped<ISavedCarService, SavedCarService>();
 builder.Services.AddScoped<IAccountClosureService, AccountClosureService>();
+builder.Services.AddScoped<IEmailTokenRepository, EmailTokenRepository>();
+builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
+
+// Emails ("Confirm your email", "Reset your password"). The links point to App:FrontendUrl.
+if (string.IsNullOrWhiteSpace(builder.Configuration["App:FrontendUrl"]))
+    throw new InvalidOperationException("App:FrontendUrl is not set (the website address used in email links). Add it to appsettings.json or the App__FrontendUrl environment variable.");
+
+// With a Brevo API key the emails are really sent; without one they are only written to the console.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Brevo:ApiKey"]))
+{
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Email:FromAddress"]))
+        throw new InvalidOperationException("Brevo:ApiKey is set but Email:FromAddress is not. Set it to the sender you verified in Brevo (user-secrets locally, Email__FromAddress on a server).");
+
+    builder.Services.AddHttpClient<IEmailSender, RideVasil.Services.Email.BrevoEmailSender>(client =>
+    {
+        client.BaseAddress = new Uri("https://api.brevo.com/");
+        client.Timeout = TimeSpan.FromSeconds(15);
+    });
+}
+else
+{
+    builder.Services.AddSingleton<IEmailSender, RideVasil.Services.Email.ConsoleEmailSender>();
+}
 
 // live chat messages + notification pings over /hubs/ride
 builder.Services.AddSignalR();
@@ -134,6 +158,22 @@ builder.Services.AddHostedService<RideAutoFinishService>();
 
 // reminds drivers and passengers 2 hours before departure (checks every 5 minutes)
 builder.Services.AddHostedService<RideReminderService>();
+
+// Behind a hosting proxy (Render, Railway, Azure, nginx...) every request arrives from the proxy's
+// address. The proxy puts the visitor's real address in the X-Forwarded-For header (and "https" in
+// X-Forwarded-Proto); UseForwardedHeaders() below copies them back into the request, so the login
+// limit, logs and HTTPS redirect see the real visitor. Locally there is no proxy and nothing changes.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    // The host's proxy address isn't known in advance, so accept it from any address.
+    // ForwardLimit = 1 only takes the LAST entry, the one our proxy added itself; anything a
+    // visitor writes into the header (to fake another address) sits earlier and is ignored.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.ForwardLimit = 1;
+});
 
 // at most 5 login attempts per minute from one IP address, to slow down password guessing
 builder.Services.AddRateLimiter(options =>
@@ -150,22 +190,48 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0
             }));
 
+    // email links (confirm, resend, forgot / reset password): 10 per minute per IP address
+    options.AddPolicy(RateLimitPolicies.EmailLinks, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
     // same JSON shape as ExceptionMiddleware
     options.OnRejected = async (context, cancellationToken) =>
     {
+        var isLogin = context.HttpContext.Request.Path.StartsWithSegments("/api/users/login", StringComparison.OrdinalIgnoreCase);
+        var message = isLogin
+            ? "Too many login attempts. Please wait a minute and try again."
+            : "Too many requests. Please wait a minute and try again.";
+
         context.HttpContext.Response.ContentType = "application/json";
         await context.HttpContext.Response.WriteAsync(
-            "{\"statusCode\":429,\"message\":\"Too many login attempts. Please wait a minute and try again.\"}",
+            $"{{\"statusCode\":429,\"message\":\"{message}\"}}",
             cancellationToken);
     };
 });
+
+// Websites allowed to call this API, from "Cors:AllowedOrigins" in appsettings.json.
+// On a server, override it with environment variables: Cors__AllowedOrigins__0=https://your-site.com
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?.Where(o => !string.IsNullOrWhiteSpace(o))
+    .Select(o => o.Trim().TrimEnd('/'))
+    .ToArray();
+
+if (allowedOrigins is null || allowedOrigins.Length == 0)
+    throw new InvalidOperationException("Cors:AllowedOrigins is missing. Add the frontend address(es) to appsettings.json or environment variables.");
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend",
         policy =>
         {
-            policy.WithOrigins("http://localhost:5173", "http://localhost:5174")
+            policy.WithOrigins(allowedOrigins)
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials(); // needed by the SignalR connection
@@ -173,12 +239,25 @@ builder.Services.AddCors(options =>
 });
 
 
+// Secrets are NOT in appsettings.json (it's in git). They come from:
+//   - your PC:  dotnet user-secrets set "ConnectionStrings:DefaultConnection" "..."   (Development only)
+//   - a server: environment variables ConnectionStrings__DefaultConnection and Jwt__Key
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection is not set. Use 'dotnet user-secrets set' locally or the ConnectionStrings__DefaultConnection environment variable on a server.");
+
+// the token signing key must be long and random: HMAC-SHA256 needs at least 32 bytes
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
+    throw new InvalidOperationException(
+        "Jwt:Key is missing or shorter than 32 characters. Use 'dotnet user-secrets set' locally or the Jwt__Key environment variable on a server.");
+
 // DbContext
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
 
 // JWT
-var jwtKey = builder.Configuration["Jwt:Key"];
 
 builder.Services.AddAuthentication(options =>
 {
@@ -282,6 +361,9 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Middleware
+// must run first, so everything after it (HTTPS redirect, rate limiter, logging) sees the real visitor
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

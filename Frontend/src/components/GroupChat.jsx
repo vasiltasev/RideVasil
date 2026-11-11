@@ -5,8 +5,8 @@ import Button from "./ui/Button";
 import Card from "./ui/Card";
 import TextField from "./ui/TextField";
 import { LIMITS } from "../utils/validation";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 // how long the chat must be on screen before its new messages count as read

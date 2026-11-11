@@ -14,8 +14,8 @@ import TextField from "../components/ui/TextField";
 import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
 import { LIMITS, carLabel, externalPassengersErrors, firstError, freeSeatsError, rideDetailsErrors } from "../utils/validation";
 import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
+import { API_HOST } from "../config";
 
-const API_HOST = "https://localhost:7261";
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 export default function DriverRides() {

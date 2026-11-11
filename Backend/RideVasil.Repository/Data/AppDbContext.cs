@@ -29,6 +29,8 @@ namespace RideVasil.Repositories.Data
 
         public DbSet<RefreshToken> RefreshTokens { get; set; }
 
+        public DbSet<EmailToken> EmailTokens { get; set; }
+
         public DbSet<AdminAuditLog> AdminAuditLogs { get; set; }
 
         public DbSet<UserReport> UserReports { get; set; }
@@ -159,6 +161,21 @@ namespace RideVasil.Repositories.Data
                 // SHA-256 as hex
                 t.Property(x => x.TokenHash).HasMaxLength(64);
                 t.HasIndex(x => x.TokenHash).IsUnique();
+            });
+
+            modelBuilder.Entity<EmailToken>(t =>
+            {
+                t.HasOne(x => x.User)
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                // SHA-256 as hex
+                t.Property(x => x.TokenHash).HasMaxLength(64);
+                t.HasIndex(x => x.TokenHash).IsUnique();
+
+                // "how many links did this user get lately" (resend limit)
+                t.HasIndex(x => new { x.UserId, x.Purpose, x.CreatedAt });
             });
 
             // a passenger can request a seat on a ride only once (also blocks double-click duplicates)

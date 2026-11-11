@@ -4,5 +4,8 @@ namespace RideVasil.Web
     public static class RateLimitPolicies
     {
         public const string Login = "login";
+
+        // confirm email / forgot password / reset password / resend: 10 per minute per IP
+        public const string EmailLinks = "email-links";
     }
 }

@@ -6,6 +6,7 @@ using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Passengers;
 using RideVasil.Services.DTOs.RideRequests;
 using RideVasil.Services.Exceptions;
+using RideVasil.Services.Helpers;
 using RideVasil.Services.Interfaces;
 
 namespace RideVasil.Services.Implementations
@@ -43,6 +44,8 @@ namespace RideVasil.Services.Implementations
 
         public async Task RequestSeatAsync(Guid rideId, Guid userId)
         {
+            await EmailConfirmation.EnsureConfirmedAsync(_userRepository, userId);
+
             var ride = await _rideRepository.GetByIdAsync(rideId);
 
             if (ride == null)

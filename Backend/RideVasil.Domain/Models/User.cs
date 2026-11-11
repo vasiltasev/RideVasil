@@ -25,6 +25,12 @@ namespace RideVasil.Domain.Models
 
         public DateTime DateOfBirth { get; set; }
 
+        // true after the user clicked the link in the "Confirm your email" message.
+        // Unconfirmed users can log in and browse, but can't create rides or request seats.
+        public bool EmailConfirmed { get; set; }
+
+        public DateTime? EmailConfirmedAt { get; set; }
+
         // normal user or the admin account (admins only manage the app)
         public UserRole Role { get; set; } = UserRole.User;
 

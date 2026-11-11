@@ -8,6 +8,8 @@ import Button from "./ui/Button";
 import NotificationBell from "./NotificationBell";
 import { logout } from "../api/auth";
 import { useUnreadChats } from "../realtime/unreadChats";
+import { API_HOST } from "../config";
+import VerifyEmailBanner from "./VerifyEmailBanner";
 
 const SECTIONS = [
   { key: "find", label: "Find a ride", to: "/" },
@@ -128,7 +130,7 @@ function Navbar() {
               <Avatar
                 size={40}
                 name={fullName}
-                src={user?.profilePictureUrl ? `https://localhost:7261${user.profilePictureUrl}` : null}
+                src={user?.profilePictureUrl ? `${API_HOST}${user.profilePictureUrl}` : null}
               />
               <ChevronDown size={16} strokeWidth={1.5} color="var(--rf-text-secondary)" />
             </button>
@@ -182,6 +184,9 @@ function Navbar() {
           })}
         </div>
       )}
+
+      {/* soft email verification: shown until the user clicks the link in the email */}
+      {user && user.emailConfirmed === false && <VerifyEmailBanner email={user.email} />}
 
     </header>
   );
