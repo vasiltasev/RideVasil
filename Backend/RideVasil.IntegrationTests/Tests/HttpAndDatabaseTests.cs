@@ -23,6 +23,17 @@ namespace RideVasil.IntegrationTests.Tests
         }
 
         [Fact]
+        public async Task Every_model_change_has_a_migration()
+        {
+            // fails if an entity or AppDbContext was changed without running
+            // "dotnet ef migrations add": the tests would pass, but the real database wouldn't match
+            await using var db = Factory.NewDbContext();
+
+            Assert.False(db.Database.HasPendingModelChanges(),
+                "The model has changes that no migration covers. Run: dotnet ef migrations add <Name> --project RideVasil.Repository --startup-project RideVasil.Web");
+        }
+
+        [Fact]
         public async Task City_search_reads_the_seeded_cities()
         {
             var user = await RegisterAsync();

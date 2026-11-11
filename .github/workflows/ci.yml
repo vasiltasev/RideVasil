@@ -28,6 +28,13 @@ jobs:
       - name: Restore packages
         run: dotnet restore RideVasil.slnx
 
+      # fails if any NuGet package (direct or pulled in by another) has a known security flaw
+      - name: Check packages for known vulnerabilities
+        run: |
+          set -o pipefail       # if "dotnet list" itself fails, fail the step too
+          dotnet list RideVasil.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
       - name: Build
         run: dotnet build RideVasil.slnx -c Release --no-restore -warnaserror   # any new warning fails the build
 
@@ -64,6 +71,10 @@ jobs:
 
       - name: Install packages
         run: npm ci             # the exact versions from package-lock.json
+
+      # fails on a high or critical security flaw in a package the live site uses
+      - name: Check packages for known vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Lint
         run: npm run lint
