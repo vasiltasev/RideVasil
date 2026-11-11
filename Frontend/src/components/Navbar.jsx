@@ -42,6 +42,7 @@ function Navbar() {
   const [user, setUser] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const tabsRef = useRef(null);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -83,6 +84,16 @@ function Navbar() {
 
   const section = getSection(path);
   const activeTab = JOURNEY_TABS.find(t => path.startsWith(t.to));
+
+  // on a phone the tab row scrolls sideways: bring the current tab into view
+  useEffect(() => {
+    const row = tabsRef.current;
+    const current = row?.querySelector("[data-active]");
+    if (row && current && row.scrollWidth > row.clientWidth) {
+      const offset = current.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+      row.scrollLeft = offset - (row.clientWidth - current.offsetWidth) / 2;
+    }
+  }, [path]);
   const fullName = user ? `${user.name ?? ""} ${user.lastName ?? ""}`.trim() : "";
 
   return (
@@ -112,10 +123,13 @@ function Navbar() {
           })}
         </nav>
 
-        <div style={actions}>
-          <Button icon={Plus} onClick={() => navigate("/create-ride")}>
-            Create ride
-          </Button>
+        <div className="rf-nav-actions" style={actions}>
+          {/* on phones only the + icon shows (see .rf-nav-create in index.css) */}
+          <div className="rf-nav-create">
+            <Button icon={Plus} onClick={() => navigate("/create-ride")} aria-label="Create ride">
+              <span className="rf-hide-phone">Create ride</span>
+            </Button>
+          </div>
 
           <NotificationBell />
 
@@ -132,7 +146,7 @@ function Navbar() {
                 name={fullName}
                 src={user?.profilePictureUrl ? `${API_HOST}${user.profilePictureUrl}` : null}
               />
-              <ChevronDown size={16} strokeWidth={1.5} color="var(--rf-text-secondary)" />
+              <ChevronDown className="rf-hide-small" size={16} strokeWidth={1.5} color="var(--rf-text-secondary)" />
             </button>
 
             {menuOpen && (
@@ -164,13 +178,14 @@ function Navbar() {
 
       {/* MY JOURNEYS TABS */}
       {activeTab && (
-        <div className="rf-tabs" style={tabs}>
+        <div className="rf-tabs" style={tabs} ref={tabsRef}>
           {JOURNEY_TABS.map(t => {
             const active = t === activeTab;
             const unread = unreadFor[t.to] || 0;
             return (
               <button
                 key={t.to}
+                data-active={active || undefined}
                 type="button"
                 className="rf-tab"
                 onClick={() => navigate(t.to)}

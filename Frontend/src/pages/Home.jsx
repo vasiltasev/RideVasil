@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, ArrowRight, ArrowUpRight, CircleDot, Hourglass, MapPin, Search, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, CircleDot, Hourglass, MapPin, Search, ShieldCheck, SlidersHorizontal, Star } from "lucide-react";
 import Navbar from "../components/Navbar";
 import api from "../api/axios";
 import Avatar from "../components/ui/Avatar";
@@ -35,6 +35,9 @@ function Home() {
   const [toCityId, setToCityId] = useState(() => (linkedSearch ? Number(searchParams.get("to")) || null : null));
 
   const [fromSuggestions, setFromSuggestions] = useState([]);
+
+  // phones: the filter panel is folded away behind a button so results come first
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [toSuggestions, setToSuggestions] = useState([]);
 
   const [departureDate, setDepartureDate] = useState(() => (linkedSearch ? searchParams.get("date") || "" : ""));
@@ -386,9 +389,15 @@ function Home() {
 
         <div className="rf-search-layout" style={layout}>
 
-          {/* FILTER PANEL */}
+          {/* FILTER PANEL (on phones it opens with this button) */}
 
-          <div style={sidebar}>
+          <div className="rf-filters-toggle">
+            <Button variant="secondary" icon={SlidersHorizontal} fullWidth aria-expanded={filtersOpen} onClick={() => setFiltersOpen(o => !o)}>
+              {filtersOpen ? "Hide filters" : "Filters & sorting"}
+            </Button>
+          </div>
+
+          <div className="rf-filters" data-open={filtersOpen} style={sidebar}>
 
             <Card style={filterCard}>
 
@@ -530,19 +539,19 @@ function Home() {
                         <StatusBadge tone="success">Active</StatusBadge>
                       </div>
 
-                      <div style={routeRow}>
+                      <div className="rf-route-row" style={routeRow}>
                         <div style={routeEnd}>
                           <div style={routeLabel}>FROM</div>
-                          <div style={cityName}>{ride.fromCityName}</div>
+                          <div className="rf-city" style={cityName}>{ride.fromCityName}</div>
                         </div>
-                        <div style={routeLine}>
+                        <div className="rf-route-line" style={routeLine}>
                           <span style={routeDot} />
                           <span style={routeConnector} />
                           <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                         </div>
                         <div style={routeEnd}>
                           <div style={routeLabel}>TO</div>
-                          <div style={cityName}>{ride.toCityName}</div>
+                          <div className="rf-city" style={cityName}>{ride.toCityName}</div>
                         </div>
                       </div>
 

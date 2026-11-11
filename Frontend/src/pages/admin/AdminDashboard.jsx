@@ -98,7 +98,7 @@ export default function AdminDashboard() {
               </h2>
               <button type="button" className="rf-link" style={s.linkButton} onClick={() => navigate(group.to)}>Open →</button>
             </div>
-            <div style={tiles}>
+            <div className="rf-tiles" style={tiles}>
               {group.tiles.map(t => (
                 <div key={t.label} style={t.alert ? { ...tile, ...alertTile } : tile}>
                   <div style={tileValue}>{t.value}</div>

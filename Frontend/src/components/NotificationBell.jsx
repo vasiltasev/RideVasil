@@ -140,7 +140,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div role="menu" style={panel}>
+        <div role="menu" className="rf-bell-panel" style={panel}>
           <div style={panelHeader}>
             <span style={panelTitle}>Notifications</span>
             {items.some(n => !n.isRead) && (

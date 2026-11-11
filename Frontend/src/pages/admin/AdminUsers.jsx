@@ -60,7 +60,7 @@ export default function AdminUsers() {
       {error && <div role="alert" style={s.errorBox}>{error}</div>}
 
       <div style={{ ...s.tableWrap, opacity: loading && data ? 0.6 : 1 }}>
-        <table style={s.table}>
+        <table className="rf-admin-table" style={s.table}>
           <thead>
             <tr>
               <th style={s.th}>User</th>
@@ -79,7 +79,7 @@ export default function AdminUsers() {
                 style={{ cursor: "pointer" }}
                 onClick={() => navigate(`/admin/users/${u.id}`)}
               >
-                <td style={s.td}>
+                <td data-label="User" style={s.td}>
                   <div style={userCell}>
                     <Avatar size={36} name={`${u.name} ${u.lastName}`} src={photo(u.profilePictureUrl)} />
                     <div>
@@ -88,11 +88,11 @@ export default function AdminUsers() {
                     </div>
                   </div>
                 </td>
-                <td style={{ ...s.td, whiteSpace: "nowrap" }}>{u.phone || "—"}</td>
-                <td style={s.td}>{formatDate(u.createdAt)}</td>
-                <td style={s.td}>{u.ridesAsDriver} / {u.ridesAsPassenger}</td>
-                <td style={s.td}>{u.ratingCount ? `${u.averageRating} ★ (${u.ratingCount})` : "—"}</td>
-                <td style={s.td}><UserStatusBadge user={u} /></td>
+                <td data-label="Phone" style={{ ...s.td, whiteSpace: "nowrap" }}>{u.phone || "—"}</td>
+                <td data-label="Joined" style={s.td}>{formatDate(u.createdAt)}</td>
+                <td data-label="Rides (driver / passenger)" style={s.td}>{u.ridesAsDriver} / {u.ridesAsPassenger}</td>
+                <td data-label="Rating" style={s.td}>{u.ratingCount ? `${u.averageRating} ★ (${u.ratingCount})` : "—"}</td>
+                <td data-label="Status" style={s.td}><UserStatusBadge user={u} /></td>
               </tr>
             ))}
           </tbody>

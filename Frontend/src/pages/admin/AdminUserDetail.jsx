@@ -177,7 +177,7 @@ export default function AdminUserDetail() {
         <h2 style={s.sectionTitle}>Rides as driver ({user.drivenRides.length})</h2>
         {user.drivenRides.length === 0 ? <p style={s.emptyText}>No rides posted.</p> : (
           <div style={s.tableWrap}>
-            <table style={s.table}>
+            <table className="rf-admin-table" style={s.table}>
               <thead>
                 <tr>
                   <th style={s.th}>Route</th>
@@ -190,11 +190,11 @@ export default function AdminUserDetail() {
               <tbody>
                 {user.drivenRides.map(r => (
                   <tr key={r.id} className="rf-admin-row" style={{ cursor: "pointer" }} onClick={() => navigate(`/admin/rides/${r.id}`)}>
-                    <td style={{ ...s.td, ...s.strong }}>{r.fromCityName} → {r.toCityName}</td>
-                    <td style={s.td}>{formatDateTime(r.departureTime)}</td>
-                    <td style={s.td}><StatusBadge tone={RIDE_STATUS[r.status]?.tone}>{RIDE_STATUS[r.status]?.label}</StatusBadge></td>
-                    <td style={s.td}>{r.acceptedCount} accepted{r.pendingCount ? `, ${r.pendingCount} pending` : ""}</td>
-                    <td style={s.td}>{r.availableSeats}</td>
+                    <td data-label="Route" style={{ ...s.td, ...s.strong }}>{r.fromCityName} → {r.toCityName}</td>
+                    <td data-label="Departure" style={s.td}>{formatDateTime(r.departureTime)}</td>
+                    <td data-label="Status" style={s.td}><StatusBadge tone={RIDE_STATUS[r.status]?.tone}>{RIDE_STATUS[r.status]?.label}</StatusBadge></td>
+                    <td data-label="Passengers" style={s.td}>{r.acceptedCount} accepted{r.pendingCount ? `, ${r.pendingCount} pending` : ""}</td>
+                    <td data-label="Seats left" style={s.td}>{r.availableSeats}</td>
                   </tr>
                 ))}
               </tbody>
@@ -207,7 +207,7 @@ export default function AdminUserDetail() {
         <h2 style={s.sectionTitle}>Rides as passenger ({user.passengerRides.length})</h2>
         {user.passengerRides.length === 0 ? <p style={s.emptyText}>No seat requests.</p> : (
           <div style={s.tableWrap}>
-            <table style={s.table}>
+            <table className="rf-admin-table" style={s.table}>
               <thead>
                 <tr>
                   <th style={s.th}>Route</th>
@@ -220,11 +220,11 @@ export default function AdminUserDetail() {
               <tbody>
                 {user.passengerRides.map(r => (
                   <tr key={r.requestId} className="rf-admin-row" style={{ cursor: "pointer" }} onClick={() => navigate(`/admin/rides/${r.rideId}`)}>
-                    <td style={{ ...s.td, ...s.strong }}>{r.fromCityName} → {r.toCityName}</td>
-                    <td style={s.td}>{formatDateTime(r.departureTime)}</td>
-                    <td style={s.td}>{r.driverName}</td>
-                    <td style={s.td}><StatusBadge tone={REQUEST_STATUS[r.requestStatus]?.tone}>{REQUEST_STATUS[r.requestStatus]?.label}</StatusBadge></td>
-                    <td style={s.td}><StatusBadge tone={RIDE_STATUS[r.rideStatus]?.tone}>{RIDE_STATUS[r.rideStatus]?.label}</StatusBadge></td>
+                    <td data-label="Route" style={{ ...s.td, ...s.strong }}>{r.fromCityName} → {r.toCityName}</td>
+                    <td data-label="Departure" style={s.td}>{formatDateTime(r.departureTime)}</td>
+                    <td data-label="Driver" style={s.td}>{r.driverName}</td>
+                    <td data-label="Request" style={s.td}><StatusBadge tone={REQUEST_STATUS[r.requestStatus]?.tone}>{REQUEST_STATUS[r.requestStatus]?.label}</StatusBadge></td>
+                    <td data-label="Ride" style={s.td}><StatusBadge tone={RIDE_STATUS[r.rideStatus]?.tone}>{RIDE_STATUS[r.rideStatus]?.label}</StatusBadge></td>
                   </tr>
                 ))}
               </tbody>

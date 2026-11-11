@@ -155,7 +155,7 @@ export default function AdminRideDetail() {
         <h2 style={s.sectionTitle}>Passengers & requests ({ride.requests.length})</h2>
         {ride.requests.length === 0 ? <p style={s.emptyText}>Nobody has requested a seat.</p> : (
           <div style={s.tableWrap}>
-            <table style={s.table}>
+            <table className="rf-admin-table" style={s.table}>
               <thead>
                 <tr>
                   <th style={s.th}>Passenger</th>
@@ -167,7 +167,7 @@ export default function AdminRideDetail() {
               <tbody>
                 {ride.requests.map(r => (
                   <tr key={r.id}>
-                    <td style={s.td}>
+                    <td data-label="Passenger" style={s.td}>
                       <div style={personCell}>
                         <Avatar size={32} name={r.passengerName} src={photo(r.passengerProfilePictureUrl)} />
                         <button type="button" className="rf-link" style={s.linkButton} onClick={() => navigate(`/admin/users/${r.passengerId}`)}>
@@ -175,8 +175,8 @@ export default function AdminRideDetail() {
                         </button>
                       </div>
                     </td>
-                    <td style={s.td}><StatusBadge tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label}</StatusBadge></td>
-                    <td style={s.td}>{formatDateTime(r.createdAt)}</td>
+                    <td data-label="Status" style={s.td}><StatusBadge tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label}</StatusBadge></td>
+                    <td data-label="Requested" style={s.td}>{formatDateTime(r.createdAt)}</td>
                     <td style={s.td}>
                       {open_ && r.status !== 2 && (
                         <Button variant="danger" icon={UserMinus} style={s.smallButton} onClick={() => open("remove", { request: r })}>

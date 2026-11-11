@@ -13,7 +13,7 @@ export default function RatingTable({ ratings, onDelete, emptyText = "No reviews
 
   return (
     <div style={s.tableWrap}>
-      <table style={s.table}>
+      <table className="rf-admin-table" style={s.table}>
         <thead>
           <tr>
             <th style={s.th}>Rating</th>
@@ -27,19 +27,19 @@ export default function RatingTable({ ratings, onDelete, emptyText = "No reviews
         <tbody>
           {ratings.map(r => (
             <tr key={r.id}>
-              <td style={s.td}><StarRating value={r.score} size={14} label={`${r.score} out of 5`} /></td>
-              <td style={{ ...s.td, maxWidth: "320px", overflowWrap: "anywhere" }}>{r.comment || <span style={s.muted}>No comment</span>}</td>
-              <td style={s.td}>
+              <td data-label="Rating" style={s.td}><StarRating value={r.score} size={14} label={`${r.score} out of 5`} /></td>
+              <td data-label="Comment" style={{ ...s.td, maxWidth: "320px", overflowWrap: "anywhere" }}>{r.comment || <span style={s.muted}>No comment</span>}</td>
+              <td data-label="From → to" style={s.td}>
                 <button type="button" className="rf-link" style={s.linkButton} onClick={() => navigate(`/admin/users/${r.fromUserId}`)}>{r.fromUserName}</button>
                 {" → "}
                 <button type="button" className="rf-link" style={s.linkButton} onClick={() => navigate(`/admin/users/${r.toUserId}`)}>{r.toUserName}</button>
               </td>
-              <td style={s.td}>
+              <td data-label="Ride" style={s.td}>
                 <button type="button" className="rf-link" style={s.linkButton} onClick={() => navigate(`/admin/rides/${r.rideId}`)}>
                   {r.fromCityName} → {r.toCityName}
                 </button>
               </td>
-              <td style={{ ...s.td, whiteSpace: "nowrap" }}>{formatDate(r.createdAt)}</td>
+              <td data-label="Date" style={{ ...s.td, whiteSpace: "nowrap" }}>{formatDate(r.createdAt)}</td>
               {onDelete && (
                 <td style={s.td}>
                   <Button variant="danger" icon={Trash2} style={s.smallButton} onClick={() => onDelete(r)}>Delete</Button>

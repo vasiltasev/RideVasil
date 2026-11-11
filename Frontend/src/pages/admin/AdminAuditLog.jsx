@@ -32,7 +32,7 @@ export default function AdminAuditLog() {
       {error && <div role="alert" style={s.errorBox}>{error}</div>}
 
       <div style={{ ...s.tableWrap, opacity: loading && data ? 0.6 : 1 }}>
-        <table style={s.table}>
+        <table className="rf-admin-table" style={s.table}>
           <thead>
             <tr>
               <th style={s.th}>When</th>
@@ -46,14 +46,14 @@ export default function AdminAuditLog() {
               const link = entry.targetId && TARGET_LINK[entry.targetType];
               return (
                 <tr key={entry.id}>
-                  <td style={{ ...s.td, whiteSpace: "nowrap" }}>{formatDateTime(entry.createdAt)}</td>
-                  <td style={s.td}>{entry.adminName}</td>
-                  <td style={s.td}>
+                  <td data-label="When" style={{ ...s.td, whiteSpace: "nowrap" }}>{formatDateTime(entry.createdAt)}</td>
+                  <td data-label="Admin" style={s.td}>{entry.adminName}</td>
+                  <td data-label="Action" style={s.td}>
                     <StatusBadge tone={DESTRUCTIVE.has(entry.action) ? "danger" : "neutral"}>
                       {ACTION_LABELS[entry.action] ?? entry.action}
                     </StatusBadge>
                   </td>
-                  <td style={{ ...s.td, overflowWrap: "anywhere" }}>
+                  <td data-label="Details" style={{ ...s.td, overflowWrap: "anywhere" }}>
                     {entry.details}
                     {link && entry.action !== "DeleteRide" && (
                       <>

@@ -264,3 +264,168 @@ body {
   }
 
 }
+
+/* RIDE FIXER — phones and small tablets */
+
+/* "Filters & sorting" button above the search results: only on narrow screens */
+.rf-filters-toggle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+
+  .rf-filters-toggle {
+    display: block;
+  }
+
+  /* the filter panel stays hidden until the button opens it, so results come first */
+  .rf-filters[data-open="false"] {
+    display: none !important;
+  }
+
+  /* admin menu: one row that scrolls sideways instead of three wrapped rows */
+  .rf-admin-nav {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+  }
+
+  .rf-admin-nav > * {
+    flex-shrink: 0;
+  }
+
+}
+
+@media (max-width: 700px) {
+
+  /* admin tables become a list of cards; each cell shows its column name (data-label) */
+  .rf-admin-table,
+  .rf-admin-table tbody,
+  .rf-admin-table tr,
+  .rf-admin-table td {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+  }
+
+  .rf-admin-table thead {
+    display: none;
+  }
+
+  .rf-admin-table tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--rf-border);
+  }
+
+  .rf-admin-table td {
+    padding: 4px 0 !important;
+    border: none !important;
+  }
+
+  /* label on the left, value on the right */
+  .rf-admin-table td[data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+  }
+
+  .rf-admin-table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 112px;
+    margin-right: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--rf-text-secondary);
+  }
+
+  /* the first cell (the user, route...) is the card's title: no label */
+  .rf-admin-table td:first-child {
+    display: block;
+    padding-bottom: 8px !important;
+  }
+
+  .rf-admin-table td:first-child::before {
+    display: none;
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  /* top bar: logo, "+", bell and avatar on one row ("Create ride" shows only its + icon) */
+  .rf-hide-phone {
+    display: none !important;
+  }
+
+  .rf-nav-create .rf-btn {
+    width: 46px;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .rf-nav-actions {
+    gap: 14px !important;
+  }
+
+  /* notifications: a full-width panel under the top bar */
+  .rf-bell-panel {
+    position: fixed !important;
+    top: 76px !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+
+  /* "City → City" rows: a short arrow and smaller names that can wrap */
+  .rf-route-row {
+    gap: 10px !important;
+  }
+
+  .rf-route-line {
+    width: 36px !important;
+  }
+
+  .rf-city {
+    font-size: 21px !important;
+    overflow-wrap: anywhere;
+  }
+
+  /* request progress (Request sent → Driver's response → Ready to ride) wraps */
+  .rf-steps {
+    flex-wrap: wrap;
+    row-gap: 8px !important;
+  }
+
+  .rf-step-line {
+    display: none;
+  }
+
+  /* admin number tiles: two per row */
+  .rf-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+}
+
+@media (max-width: 400px) {
+
+  /* very small phones (360 px): keep the top bar on one row */
+  .rf-hide-small {
+    display: none !important;
+  }
+
+  .rf-nav-actions {
+    gap: 10px !important;
+  }
+
+  .rf-nav-links .rf-nav-pill {
+    padding: 0 12px !important;
+    font-size: 14px !important;
+  }
+
+}

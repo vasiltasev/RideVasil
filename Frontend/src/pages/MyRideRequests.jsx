@@ -89,19 +89,19 @@ function MyRideRequests() {
   const first = requests[0] || declined[0];
 
   const renderRoute = (req) => (
-    <div style={routeRow}>
+    <div className="rf-route-row" style={routeRow}>
       <div style={routeEnd}>
         <div style={routeLabel}>FROM</div>
-        <div style={cityName}>{req.fromCityName}</div>
+        <div className="rf-city" style={cityName}>{req.fromCityName}</div>
       </div>
-      <div style={routeLine}>
+      <div className="rf-route-line" style={routeLine}>
         <span style={routeDot} />
         <span style={routeConnector} />
         <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
       </div>
       <div style={routeEnd}>
         <div style={routeLabel}>TO</div>
-        <div style={cityName}>{req.toCityName}</div>
+        <div className="rf-city" style={cityName}>{req.toCityName}</div>
       </div>
     </div>
   );
@@ -224,17 +224,17 @@ function MyRideRequests() {
                 </Card>
 
                 {/* PROGRESS */}
-                <div style={steps}>
+                <div className="rf-steps" style={steps}>
                   <div style={step}>
                     <CheckCircle2 size={18} strokeWidth={1.5} color="var(--rf-text-success)" />
                     <span style={stepDone}>Request sent</span>
                   </div>
-                  <span style={stepLine} />
+                  <span className="rf-step-line" style={stepLine} />
                   <div style={step}>
                     <Clock3 size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                     <span style={stepCurrent}>Driver’s response</span>
                   </div>
-                  <span style={stepLine} />
+                  <span className="rf-step-line" style={stepLine} />
                   <div style={step}>
                     <span style={stepTodo}>Ready to ride</span>
                   </div>

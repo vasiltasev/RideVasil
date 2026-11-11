@@ -58,7 +58,7 @@ export default function AdminLayout({ children }) {
           </div>
         </div>
 
-        <nav className="rf-tabs" style={nav} aria-label="Admin sections">
+        <nav className="rf-tabs rf-admin-nav" style={nav} aria-label="Admin sections">
           {NAV.map(item => {
             const Icon = item.icon;
             const active = item.exact ? pathname === item.to : pathname.startsWith(item.to);

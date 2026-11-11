@@ -59,7 +59,7 @@ export default function AdminRides() {
       {error && <div role="alert" style={s.errorBox}>{error}</div>}
 
       <div style={{ ...s.tableWrap, opacity: loading && data ? 0.6 : 1 }}>
-        <table style={s.table}>
+        <table className="rf-admin-table" style={s.table}>
           <thead>
             <tr>
               <th style={s.th}>Route</th>
@@ -75,14 +75,14 @@ export default function AdminRides() {
           <tbody>
             {data?.items.map(r => (
               <tr key={r.id} className="rf-admin-row" style={{ cursor: "pointer" }} onClick={() => navigate(`/admin/rides/${r.id}`)}>
-                <td style={{ ...s.td, ...s.strong }}>{r.fromCityName} → {r.toCityName}</td>
-                <td style={{ ...s.td, whiteSpace: "nowrap" }}>{formatDateTime(r.departureTime)}</td>
-                <td style={s.td}>{r.driverName}</td>
-                <td style={s.td}><StatusBadge tone={RIDE_STATUS[r.status]?.tone}>{RIDE_STATUS[r.status]?.label}</StatusBadge></td>
-                <td style={s.td}>{r.acceptedCount}{r.pendingCount ? <span style={s.muted}> (+{r.pendingCount} pending)</span> : ""}</td>
-                <td style={s.td}>{r.availableSeats}</td>
-                <td style={s.td}>{r.messageCount}</td>
-                <td style={{ ...s.td, whiteSpace: "nowrap" }}>{r.pricePerSeat} MKD</td>
+                <td data-label="Route" style={{ ...s.td, ...s.strong }}>{r.fromCityName} → {r.toCityName}</td>
+                <td data-label="Departure" style={{ ...s.td, whiteSpace: "nowrap" }}>{formatDateTime(r.departureTime)}</td>
+                <td data-label="Driver" style={s.td}>{r.driverName}</td>
+                <td data-label="Status" style={s.td}><StatusBadge tone={RIDE_STATUS[r.status]?.tone}>{RIDE_STATUS[r.status]?.label}</StatusBadge></td>
+                <td data-label="Passengers" style={s.td}>{r.acceptedCount}{r.pendingCount ? <span style={s.muted}> (+{r.pendingCount} pending)</span> : ""}</td>
+                <td data-label="Seats left" style={s.td}>{r.availableSeats}</td>
+                <td data-label="Messages" style={s.td}>{r.messageCount}</td>
+                <td data-label="Price" style={{ ...s.td, whiteSpace: "nowrap" }}>{r.pricePerSeat} MKD</td>
               </tr>
             ))}
           </tbody>

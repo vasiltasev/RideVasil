@@ -198,19 +198,19 @@ function UpcomingRides() {
                     <StatusBadge tone="success">Upcoming</StatusBadge>
                   </div>
 
-                  <div style={routeRow}>
+                  <div className="rf-route-row" style={routeRow}>
                     <div style={routeEnd}>
                       <div style={routeLabel}>FROM</div>
-                      <div style={cityName}>{ride.fromCityName}</div>
+                      <div className="rf-city" style={cityName}>{ride.fromCityName}</div>
                     </div>
-                    <div style={routeLine}>
+                    <div className="rf-route-line" style={routeLine}>
                       <span style={routeDot} />
                       <span style={routeConnector} />
                       <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                     </div>
                     <div style={routeEnd}>
                       <div style={routeLabel}>TO</div>
-                      <div style={cityName}>{ride.toCityName}</div>
+                      <div className="rf-city" style={cityName}>{ride.toCityName}</div>
                     </div>
                   </div>
 
