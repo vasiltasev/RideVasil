@@ -29,6 +29,7 @@ namespace RideVasil.Services.Implementations
         private readonly IEmailSender _emailSender;
         private readonly IConfiguration _configuration;
         private readonly ILogger<AccountEmailService> _logger;
+        private readonly TimeProvider _time;
 
         public AccountEmailService(
             IUserRepository userRepository,
@@ -36,8 +37,10 @@ namespace RideVasil.Services.Implementations
             IRefreshTokenRepository refreshTokenRepository,
             IEmailSender emailSender,
             IConfiguration configuration,
-            ILogger<AccountEmailService> logger)
+            ILogger<AccountEmailService> logger,
+            TimeProvider time)
         {
+            _time = time;
             _userRepository = userRepository;
             _tokenRepository = tokenRepository;
             _refreshTokenRepository = refreshTokenRepository;
@@ -45,6 +48,9 @@ namespace RideVasil.Services.Implementations
             _configuration = configuration;
             _logger = logger;
         }
+
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
         // the website the links open, e.g. http://localhost:5173 (App:FrontendUrl)
         private string FrontendUrl => (_configuration["App:FrontendUrl"] ?? "").TrimEnd('/');
@@ -102,7 +108,7 @@ namespace RideVasil.Services.Implementations
             if (!user.EmailConfirmed)
             {
                 user.EmailConfirmed = true;
-                user.EmailConfirmedAt = DateTime.UtcNow;
+                user.EmailConfirmedAt = UtcNow;
                 await _userRepository.UpdateAsync(user);
             }
         }
@@ -161,7 +167,7 @@ namespace RideVasil.Services.Implementations
             if (!user.EmailConfirmed)
             {
                 user.EmailConfirmed = true;
-                user.EmailConfirmedAt = DateTime.UtcNow;
+                user.EmailConfirmedAt = UtcNow;
             }
 
             await _userRepository.UpdateAsync(user);
@@ -223,8 +229,8 @@ namespace RideVasil.Services.Implementations
                 UserId = user.Id,
                 Purpose = purpose,
                 TokenHash = HashToken(token),
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.Add(lifetime)
+                CreatedAt = UtcNow,
+                ExpiresAt = UtcNow.Add(lifetime)
             });
 
             var page = purpose == EmailTokenPurpose.ConfirmEmail ? "confirm-email" : "reset-password";
@@ -239,7 +245,7 @@ namespace RideVasil.Services.Implementations
 
             var stored = await _tokenRepository.GetByHashAsync(HashToken(token.Trim()), purpose);
 
-            if (stored == null || stored.UsedAt != null || stored.ExpiresAt <= DateTime.UtcNow)
+            if (stored == null || stored.UsedAt != null || stored.ExpiresAt <= UtcNow)
                 throw new BadRequestException(InvalidLink);
 
             return stored;
@@ -249,9 +255,9 @@ namespace RideVasil.Services.Implementations
         private async Task<bool> EnsureNotTooManyAsync(Guid userId, EmailTokenPurpose purpose, bool throwIfTooMany)
         {
             var last = await _tokenRepository.GetLastCreatedAtAsync(userId, purpose);
-            var tooSoon = last != null && last.Value > DateTime.UtcNow - MinTimeBetweenEmails;
+            var tooSoon = last != null && last.Value > UtcNow - MinTimeBetweenEmails;
             var tooMany = !tooSoon &&
-                await _tokenRepository.CountSinceAsync(userId, purpose, DateTime.UtcNow.AddHours(-1)) >= MaxEmailsPerHour;
+                await _tokenRepository.CountSinceAsync(userId, purpose, UtcNow.AddHours(-1)) >= MaxEmailsPerHour;
 
             if (!tooSoon && !tooMany)
                 return true;

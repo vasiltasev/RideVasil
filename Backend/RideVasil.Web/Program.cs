@@ -99,6 +99,9 @@ builder.Services.AddScoped<IRatingRepository, RatingRepository>();
 builder.Services.AddScoped<IExternalPassengerRepository, ExternalPassengerRepository>();
 
 // Services
+// the clock services read "now" from (tests replace it with a fake clock they can move forward)
+builder.Services.AddSingleton(TimeProvider.System);
+
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IRideService, RideService>();
 builder.Services.AddScoped<IRideRequestService, RideRequestService>();

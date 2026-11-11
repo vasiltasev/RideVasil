@@ -31,6 +31,10 @@ namespace RideVasil.Services.Implementations
         private readonly IAccountClosureService _accountClosureService;
         private readonly IAccountEmailService _accountEmailService;
         private readonly IFileStorage _fileStorage;
+        private readonly TimeProvider _time;
+
+        // the current time from the injected clock (TimeProvider.System in the app, a fake clock in tests)
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
         // how long a refresh token stays valid (Jwt:RefreshTokenDays in appsettings, default 30)
         private int RefreshTokenDays =>
@@ -46,8 +50,10 @@ namespace RideVasil.Services.Implementations
     IRefreshTokenRepository refreshTokenRepository,
     IAccountClosureService accountClosureService,
     IAccountEmailService accountEmailService,
-    IFileStorage fileStorage)
+    IFileStorage fileStorage,
+    TimeProvider time)
         {
+            _time = time;
             _fileStorage = fileStorage;
             _accountEmailService = accountEmailService;
             _accountClosureService = accountClosureService;
@@ -78,7 +84,7 @@ namespace RideVasil.Services.Implementations
                 issuer: _configuration["Jwt:Issuer"],
                 audience: _configuration["Jwt:Audience"],
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(
+                expires: UtcNow.AddMinutes(
                     int.Parse(_configuration["Jwt:ExpireMinutes"])),
                 signingCredentials: creds);
 
@@ -152,7 +158,7 @@ namespace RideVasil.Services.Implementations
             return null;
 
         // only after the right password, so this doesn't reveal which emails exist
-        if (user.IsSuspended && user.SuspendedUntil != null && user.SuspendedUntil <= DateTime.UtcNow)
+        if (user.IsSuspended && user.SuspendedUntil != null && user.SuspendedUntil <= UtcNow)
         {
             // the temporary suspension is over; the background job may not have run yet
             user.IsSuspended = false;
@@ -178,7 +184,7 @@ namespace RideVasil.Services.Implementations
 
             var stored = await _refreshTokenRepository.GetByHashAsync(HashToken(refreshToken));
 
-            if (stored == null || stored.RevokedAt != null || stored.ExpiresAt <= DateTime.UtcNow)
+            if (stored == null || stored.RevokedAt != null || stored.ExpiresAt <= UtcNow)
                 return null;
 
             // each refresh token works once; if two requests race, only one gets new tokens
@@ -214,8 +220,8 @@ namespace RideVasil.Services.Implementations
                 Id = Guid.NewGuid(),
                 UserId = user.Id,
                 TokenHash = HashToken(refreshToken),
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(RefreshTokenDays)
+                CreatedAt = UtcNow,
+                ExpiresAt = UtcNow.AddDays(RefreshTokenDays)
             });
 
             return new LoginResponse
@@ -258,9 +264,9 @@ namespace RideVasil.Services.Implementations
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
                 Role = UserRole.Admin,
                 EmailConfirmed = true,
-                EmailConfirmedAt = DateTime.UtcNow,
+                EmailConfirmedAt = UtcNow,
                 DateOfBirth = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = UtcNow
             });
 
             return $"Admin account {email} created";
@@ -342,7 +348,7 @@ namespace RideVasil.Services.Implementations
 
             var passengerCompleted = await _rideRequestRepository.CountCompletedPassengerRidesAsync(id);
 
-            var age = DateTime.UtcNow.Year - user.DateOfBirth.Year;
+            var age = UtcNow.Year - user.DateOfBirth.Year;
 
             return new UserResponse
             {
