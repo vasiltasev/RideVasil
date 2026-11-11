@@ -569,6 +569,8 @@ namespace RideVasil.Services.Implementations
             if (ride == null)
                 throw new NotFoundException("Ride not found");
 
+            await EnsureParticipantAsync(ride, userId);
+
             if (ride.Status != RideStatus.Completed)
                 throw new BadRequestException("Ride not completed");
 
@@ -586,7 +588,8 @@ namespace RideVasil.Services.Implementations
             {
                 var passenger = await _userRepository.GetByIdAsync(request.PassengerId);
 
-                if (passenger == null)
+                // never offer yourself
+                if (passenger == null || passenger.Id == userId)
                     continue;
 
                 var alreadyRated = await _ratingRepository
@@ -609,7 +612,8 @@ namespace RideVasil.Services.Implementations
             var driverRated = await _ratingRepository
                 .ExistsAsync(rideId, userId, ride.DriverId);
 
-            if (!driverRated)
+            // the driver asking doesn't get themselves back
+            if (!driverRated && ride.DriverId != userId)
             {
                 driverDto = new ParticipantDto
                 {
@@ -634,6 +638,8 @@ namespace RideVasil.Services.Implementations
 
             if (ride == null)
                 throw new NotFoundException("Ride not found");
+
+            await EnsureParticipantAsync(ride, userId);
 
             if (ride.Status != RideStatus.Completed)
                 throw new BadRequestException("Ride is not completed");
@@ -690,6 +696,18 @@ namespace RideVasil.Services.Implementations
                 ExternalPassengers = externalPassengers,
             };
         }
+        // only people who were on the ride (the driver or an accepted passenger) may see who else was on it
+        private async Task EnsureParticipantAsync(Ride ride, Guid userId)
+        {
+            if (ride.DriverId == userId)
+                return;
+
+            var passengerIds = await _rideRequestRepository.GetAcceptedPassengerIds(ride.Id);
+
+            if (!passengerIds.Contains(userId))
+                throw new ForbiddenException("You are not part of this ride");
+        }
+
         public async Task<RideResponse> GetByIdAsync(Guid rideId, Guid userId)
         {
             var ride = await _rideRepository.GetByIdAsync(rideId);
