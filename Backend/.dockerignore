@@ -1,0 +1,30 @@
+# Files Docker never copies into the image: build output, tests, local data and anything secret.
+
+# build output (the image compiles the app itself)
+**/bin/
+**/obj/
+
+# tests aren't part of the image
+RideVasil.Tests/
+RideVasil.IntegrationTests/
+**/TestResults/
+
+# profile pictures uploaded while developing locally
+RideVasil.Web/wwwroot/uploads/
+
+# editor and OS files
+.vs/
+.vscode/
+.idea/
+**/*.user
+**/.DS_Store
+
+# never bake secrets into an image (they come from Azure as environment variables)
+**/appsettings.*.local.json
+**/*.pfx
+**/.env
+**/secrets.json
+
+# Docker's own files
+Dockerfile
+.dockerignore
