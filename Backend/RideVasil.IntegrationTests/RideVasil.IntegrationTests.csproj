@@ -14,6 +14,7 @@
     <!-- connects to the live-update hub like the frontend does (10.0.13+ fixes CVE-2026-70159) -->
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Testcontainers.Azurite" Version="4.16.0" />
     <!-- a throwaway PostgreSQL in Docker for each test run -->
     <PackageReference Include="Testcontainers.PostgreSql" Version="4.16.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

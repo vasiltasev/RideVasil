@@ -130,12 +130,31 @@ builder.Services.AddScoped<IRideAlertService, RideAlertService>();
 builder.Services.AddScoped<IWaitlistService, WaitlistService>();
 builder.Services.AddScoped<ISavedCarService, SavedCarService>();
 builder.Services.AddScoped<IAccountClosureService, AccountClosureService>();
-// Profile pictures: a folder on disk (Storage:UploadsPath, relative to the app folder or absolute).
-// Locally wwwroot/uploads; on a server a folder that survives deploys, e.g. Storage__UploadsPath=/data/uploads
+// Profile pictures. Locally: a folder on disk (Storage:UploadsPath, default wwwroot/uploads).
+// In production (Storage:Provider = AzureBlob): a private Azure Blob Storage container
+// (Storage:BlobConnectionString, Storage:BlobContainer default "uploads"). Either way they are
+// served at /uploads/<name> (see below), so stored URLs and the frontend don't change.
 var uploadsPath = Path.GetFullPath(Path.Combine(
     builder.Environment.ContentRootPath,
     builder.Configuration["Storage:UploadsPath"] is { Length: > 0 } configuredPath ? configuredPath : "wwwroot/uploads"));
-builder.Services.AddSingleton<IFileStorage>(new RideVasil.Services.Storage.LocalFileStorage(uploadsPath));
+RideVasil.Services.Storage.BlobFileStorage? blobStorage = null;
+
+if (string.Equals(builder.Configuration["Storage:Provider"], "AzureBlob", StringComparison.OrdinalIgnoreCase))
+{
+    var blobConnectionString = builder.Configuration["Storage:BlobConnectionString"];
+    if (string.IsNullOrWhiteSpace(blobConnectionString))
+        throw new InvalidOperationException(
+            "Storage:Provider is AzureBlob but Storage:BlobConnectionString is not set. Set the Storage__BlobConnectionString environment variable (a secret).");
+
+    var containerName = builder.Configuration["Storage:BlobContainer"] is { Length: > 0 } configuredContainer ? configuredContainer : "uploads";
+    blobStorage = new RideVasil.Services.Storage.BlobFileStorage(
+        new Azure.Storage.Blobs.BlobContainerClient(blobConnectionString, containerName));
+    builder.Services.AddSingleton<IFileStorage>(blobStorage);
+}
+else
+{
+    builder.Services.AddSingleton<IFileStorage>(new RideVasil.Services.Storage.LocalFileStorage(uploadsPath));
+}
 
 builder.Services.AddScoped<IEmailTokenRepository, EmailTokenRepository>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
@@ -373,6 +392,9 @@ using (var scope = app.Services.CreateScope())
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     SeedData.Initialize(context);
 
+    if (blobStorage != null)
+        await blobStorage.EnsureContainerAsync();
+
     // the admin account comes from settings (Admin:Email / Admin:Password via user-secrets or
     // environment variables, never in appsettings.json); created once if it doesn't exist
     var adminEmail = app.Configuration["Admin:Email"];
@@ -405,14 +427,33 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
-// profile pictures from the uploads folder (which can be outside wwwroot on a server)
-app.UseStaticFiles(new StaticFileOptions
+// profile pictures at /uploads/<name>: from the blob container in production...
+if (blobStorage != null)
 {
-    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsPath),
-    RequestPath = "/uploads",
-    // browsers must treat these files as exactly the image type they claim to be
-    OnPrepareResponse = ctx => ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff"
-});
+    app.MapGet("/uploads/{fileName}", async (string fileName, HttpContext http) =>
+    {
+        var picture = await blobStorage.OpenAsync(fileName);
+        if (picture == null)
+            return Results.NotFound();
+
+        // browsers must treat it as exactly the image type it claims to be; the names are random
+        // and never reused, so browsers may keep a picture for a year
+        http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return Results.Stream(picture.Value.Content, picture.Value.ContentType);
+    }).AllowAnonymous();
+}
+// ...or from the uploads folder locally
+else
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsPath),
+        RequestPath = "/uploads",
+        // browsers must treat these files as exactly the image type they claim to be
+        OnPrepareResponse = ctx => ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff"
+    });
+}
 
 // everything else in wwwroot
 app.UseStaticFiles();

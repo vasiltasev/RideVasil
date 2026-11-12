@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RideVasil.Domain.Enums;
@@ -34,10 +35,14 @@ namespace RideVasil.IntegrationTests.Infrastructure
         // Every client pretends to come from its own IP address. The login rate limit counts per IP,
         // and in-memory requests have no IP at all, so without this all tests would share one limit.
         // It works because the app trusts the X-Forwarded-For header (it runs behind a proxy in production).
+        // the running app the helpers talk to; a test class can return a differently configured copy
+        // (e.g. Factory.WithWebHostBuilder(...)) that still uses the same test database
+        protected virtual WebApplicationFactory<Program> App => Factory;
+
         protected HttpClient NewClient()
         {
             var n = Interlocked.Increment(ref _clientNumber);
-            var client = Factory.CreateClient();
+            var client = App.CreateClient();
             client.DefaultRequestHeaders.Add("X-Forwarded-For", $"10.{n / 65536 % 256}.{n / 256 % 256}.{n % 256}");
             return client;
         }
@@ -90,7 +95,7 @@ namespace RideVasil.IntegrationTests.Infrastructure
         protected async Task<TestUser> CreateAdminAsync()
         {
             const string email = "admin@ridefixer.test";
-            using (var scope = Factory.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
                 await scope.ServiceProvider.GetRequiredService<IUserService>().EnsureAdminAccountAsync(email, "AdminPass123");
 
             return await LoginAsync(email, "AdminPass123");
@@ -161,7 +166,7 @@ namespace RideVasil.IntegrationTests.Infrastructure
         // calls an app service directly, e.g. what a background job would run
         protected async Task<T> WithService<TService, T>(Func<TService, Task<T>> action) where TService : notnull
         {
-            using var scope = Factory.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             return await action(scope.ServiceProvider.GetRequiredService<TService>());
         }
 
