@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,7 @@ using RideVasil.Services.Implementations;
 using RideVasil.Services.Interfaces;
 using RideVasil.Web;
 using RideVasil.Web.Background;
+using RideVasil.Web.Health;
 using RideVasil.Web.Hubs;
 using RideVasil.Web.Middleware;
 using RideVasil.Web.Realtime;
@@ -161,6 +163,11 @@ else
 
 // live chat messages + notification pings over /hubs/ride
 builder.Services.AddSignalR();
+
+// Health checks for Azure Container Apps and the deployment workflow (mapped below):
+// the database check runs only for /health/ready, and gives up after 5 seconds
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "ready" }, timeout: TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
 // completes / cancels rides automatically 6 hours after departure (checks every 15 minutes)
@@ -411,6 +418,13 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseStaticFiles();
 app.MapControllers();
 app.MapHub<RideHub>("/hubs/ride");
+
+// /health/live:  is the app running at all? (no database check, so a short database outage
+//                doesn't make Azure restart the app again and again)
+// /health/ready: can it serve requests? (includes the database check)
+// Both answer one word (Healthy / Unhealthy) with 200 or 503, need no login and reveal no details.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 
 app.Run();
 
