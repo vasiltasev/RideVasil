@@ -1,0 +1,70 @@
+# Runs the backend locally the way it runs in Azure: the Docker image, a PostgreSQL database and
+# the migration step in between. Separate from your normal setup (dotnet run + ridevasildb).
+#
+#   1. copy .env.example to .env and fill in the values (.env is never committed)
+#   2. docker compose up --build        (stop with Ctrl+C; "docker compose down" removes the containers)
+#
+# The API is then at http://localhost:8080 (health check: http://localhost:8080/health/ready).
+# To use it from the frontend: set VITE_API_URL=http://localhost:8080 and run "npm run dev".
+name: ridevasil
+
+services:
+  # PostgreSQL 17, the same major version as Azure's server. The data lives in the "db-data"
+  # volume, so it survives "docker compose down" (add -v to delete it).
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # 5433 on your computer, so it doesn't clash with your own PostgreSQL on 5432
+      - "${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Applies pending migrations once the database is up, then exits (the same bundle the
+  # deployment workflow runs against Azure).
+  migrate:
+    build:
+      context: ./Backend
+      target: migrations
+    command:
+      - --connection
+      - Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # The backend image, started only after the migrations succeeded.
+  api:
+    build:
+      context: ./Backend
+    image: ridevasil-api:local
+    environment:
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
+      Jwt__Key: ${JWT_KEY}
+      App__FrontendUrl: http://localhost:5173
+      # optional: real emails through Brevo (empty = emails are printed to the log)
+      Brevo__ApiKey: ${BREVO_API_KEY:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-}
+      # optional: the first admin account
+      Admin__Email: ${ADMIN_EMAIL:-}
+      Admin__Password: ${ADMIN_PASSWORD:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
+  uploads:

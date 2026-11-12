@@ -24,7 +24,29 @@ COPY RideVasil.Services/ RideVasil.Services/
 COPY RideVasil.Web/ RideVasil.Web/
 RUN dotnet publish RideVasil.Web/RideVasil.Web.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
-# ---------------------------------------------------------------- 2. run
+# ---------------------------------------------------------------- migrations (separate image)
+# The app doesn't change the database schema on startup. Instead, an EF "migration bundle" (one
+# small program that applies any pending migrations) runs before a new version goes live:
+# docker-compose runs it locally, and the deployment workflow runs it against Azure.
+#   docker build --target migrations -t ridevasil-migrations .
+#   docker run --rm ridevasil-migrations --connection "Host=...;Database=...;..."
+FROM build AS migrations-build
+RUN dotnet tool install --global dotnet-ef --version 10.0.3
+ENV PATH="${PATH}:/root/.dotnet/tools"
+# EF creates the database context through DesignTimeDbContextFactory (RideVasil.Web), so it never
+# starts the app; the bundle gets the real connection string with --connection when it runs.
+RUN dotnet ef migrations bundle \
+      --project RideVasil.Repository --startup-project RideVasil.Web \
+      --configuration Release --self-contained --target-runtime linux-x64 \
+      --output /app/efbundle
+
+# just the bundle on a minimal Linux base (no .NET installed: the bundle carries its own)
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrations
+COPY --from=migrations-build /app/efbundle /app/efbundle
+USER $APP_UID
+ENTRYPOINT ["/app/efbundle"]
+
+# ---------------------------------------------------------------- 2. run (the default image)
 # "10.0" always means the newest .NET 10 patch, so every build gets the latest security fixes
 # (10.0.13+ is needed for the SignalR fix, CVE-2026-70159).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
