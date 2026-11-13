@@ -1,6 +1,7 @@
 # Continuous deployment: after CI passes on main, put the new version live.
-#   1. backend:  build the Docker images -> push them to Azure Container Registry -> apply the database
-#                migrations -> switch the Container App to the new image -> wait until /health/ready says Healthy
+#   1. backend:  build the Docker images -> push them (API image: GitHub's container registry, public;
+#                migrations image: Azure Container Registry, private) -> apply the database migrations ->
+#                switch the Container App to the new image -> wait until /health/ready says Healthy
 #   2. frontend: build the React app with the real API address -> upload it to Cloudflare Pages
 #
 # Logging in to Azure uses OIDC: GitHub hands the workflow a short-lived signed token, and Azure trusts it
@@ -18,6 +19,7 @@ on:
 permissions:
   contents: read
   id-token: write             # lets the workflow ask GitHub for the OIDC token
+  packages: write             # lets it publish the API image to ghcr.io
 
 # one deployment at a time; a newer one waits instead of interrupting a running one
 concurrency:
@@ -29,10 +31,12 @@ env:
   APP_NAME: ridevasil-api
   CONTAINER_NAME: ridevasil-api
   REGISTRY: ridevasil
-  IMAGE: ridevasil.azurecr.io/ridevasil-api
+  # The API image is a PUBLIC package on GitHub's registry: Container Apps Express can't pull private
+  # images (its image preparation ignores registry logins), and the image holds no secrets.
+  IMAGE: ghcr.io/vasiltasev/ridevasil-api
+  # only the GitHub runner uses this one, so it stays private in Azure
   MIGRATIONS_IMAGE: ridevasil.azurecr.io/ridevasil-migrations
   DB_SERVER: ridevasil-db
-  APP_IDENTITY: id-ridevasil-api
   PAGES_PROJECT: ridevasil
   # the exact commit CI tested (for a manual run: the newest commit on main)
   COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -60,7 +64,10 @@ jobs:
 
       - name: Build and push the images
         working-directory: Backend
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           az acr login --name "$REGISTRY"
           docker build -t "$IMAGE:$COMMIT" .
           docker build --target migrations -t "$MIGRATIONS_IMAGE:$COMMIT" .
@@ -92,10 +99,17 @@ jobs:
       - name: Switch the Container App to the new image
         id: deploy
         run: |
-          # the app pulls from our registry with its own identity (no registry password)
-          IDENTITY_ID=$(az identity show --name "$APP_IDENTITY" --resource-group "$RESOURCE_GROUP" --query id --output tsv)
-          az containerapp registry set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
-            --server "$REGISTRY.azurecr.io" --identity "$IDENTITY_ID" --output none
+          # Azure accepts one change to the app at a time: wait until the previous one has finished
+          wait_for_app() {
+            for attempt in $(seq 1 60); do
+              STATE=$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query "properties.provisioningState" --output tsv)
+              case "$STATE" in Succeeded|Failed|Canceled) return 0;; esac
+              sleep 5
+            done
+            echo "::error::The Container App is still busy with an earlier change ($STATE)."
+            return 1
+          }
+          wait_for_app
 
           # new image + health checks, keeping everything else in the app's settings (secrets, scale, ...)
           az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query "properties.template" --output json > template.json
@@ -112,9 +126,11 @@ jobs:
             | { "properties": { "template": . } }' template.json > patch.json
           APP_ID=$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query id --output tsv)
           az rest --method patch --url "https://management.azure.com$APP_ID?api-version=2025-01-01" --body @patch.json --output none
+          wait_for_app
 
           # the backend listens on 8080 inside the container
           az containerapp ingress update --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --target-port 8080 --output none
+          wait_for_app
 
           FQDN=$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query "properties.configuration.ingress.fqdn" --output tsv)
           echo "api-url=https://$FQDN" >> "$GITHUB_OUTPUT"

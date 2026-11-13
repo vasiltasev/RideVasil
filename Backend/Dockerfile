@@ -52,6 +52,10 @@ ENTRYPOINT ["/app/efbundle"]
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
+# links the image published on GitHub's container registry (ghcr.io) to this repository
+LABEL org.opencontainers.image.source="https://github.com/vasiltasev/RideVasil" \
+      org.opencontainers.image.description="Ride Fixer backend (ASP.NET Core API)"
+
 # Port 8080 inside the container (Azure's HTTPS front door forwards to it).
 # Profile pictures go to /app/uploads, where Azure Files is mounted so they survive restarts.
 ENV ASPNETCORE_HTTP_PORTS=8080 \
