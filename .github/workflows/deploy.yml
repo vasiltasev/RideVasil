@@ -1,0 +1,177 @@
+# Continuous deployment: after CI passes on main, put the new version live.
+#   1. backend:  build the Docker images -> push them to Azure Container Registry -> apply the database
+#                migrations -> switch the Container App to the new image -> wait until /health/ready says Healthy
+#   2. frontend: build the React app with the real API address -> upload it to Cloudflare Pages
+#
+# Logging in to Azure uses OIDC: GitHub hands the workflow a short-lived signed token, and Azure trusts it
+# only for this repository's main branch (federated credential "github-main" on identity id-github-deploy).
+# No Azure password is stored anywhere.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:          # "Run workflow" button: deploy main again without a new commit
+
+permissions:
+  contents: read
+  id-token: write             # lets the workflow ask GitHub for the OIDC token
+
+# one deployment at a time; a newer one waits instead of interrupting a running one
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-ridevasil
+  APP_NAME: ridevasil-api
+  CONTAINER_NAME: ridevasil-api
+  REGISTRY: ridevasil
+  IMAGE: ridevasil.azurecr.io/ridevasil-api
+  MIGRATIONS_IMAGE: ridevasil.azurecr.io/ridevasil-migrations
+  DB_SERVER: ridevasil-db
+  APP_IDENTITY: id-ridevasil-api
+  PAGES_PROJECT: ridevasil
+  # the exact commit CI tested (for a manual run: the newest commit on main)
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  backend:
+    name: Backend (images, migrations, deploy)
+    # only after a green CI run (or a manual run)
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      api-url: ${{ steps.deploy.outputs.api-url }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+
+      - name: Log in to Azure (OIDC, no password)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push the images
+        working-directory: Backend
+        run: |
+          az acr login --name "$REGISTRY"
+          docker build -t "$IMAGE:$COMMIT" .
+          docker build --target migrations -t "$MIGRATIONS_IMAGE:$COMMIT" .
+          docker push "$IMAGE:$COMMIT"
+          docker push "$MIGRATIONS_IMAGE:$COMMIT"
+
+      # The database only accepts Azure's own services. For the migrations, the GitHub runner's address
+      # is allowed for a moment and removed again right after (also if the migrations fail).
+      - name: Apply database migrations
+        run: |
+          CONNECTION=$(az containerapp secret show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+            --secret-name db-connection --query value --output tsv)
+          echo "::add-mask::$CONNECTION"
+          RUNNER_IP=$(curl -fsS https://api.ipify.org)
+          RULE="github-runner-$GITHUB_RUN_ID"
+          az postgres flexible-server firewall-rule create --resource-group "$RESOURCE_GROUP" \
+            --server-name "$DB_SERVER" --name "$RULE" \
+            --start-ip-address "$RUNNER_IP" --end-ip-address "$RUNNER_IP" --output none
+          trap 'az postgres flexible-server firewall-rule delete --resource-group "$RESOURCE_GROUP" --server-name "$DB_SERVER" --name "$RULE" --yes --output none' EXIT
+          docker run --rm "$MIGRATIONS_IMAGE:$COMMIT" --connection "$CONNECTION"
+
+      # safety net: if the job was cancelled before the cleanup above ran
+      - name: Remove the temporary database firewall rule
+        if: always()
+        run: |
+          az postgres flexible-server firewall-rule delete --resource-group "$RESOURCE_GROUP" \
+            --server-name "$DB_SERVER" --name "github-runner-$GITHUB_RUN_ID" --yes --output none 2>/dev/null || true
+
+      - name: Switch the Container App to the new image
+        id: deploy
+        run: |
+          # the app pulls from our registry with its own identity (no registry password)
+          IDENTITY_ID=$(az identity show --name "$APP_IDENTITY" --resource-group "$RESOURCE_GROUP" --query id --output tsv)
+          az containerapp registry set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+            --server "$REGISTRY.azurecr.io" --identity "$IDENTITY_ID" --output none
+
+          # new image + health checks, keeping everything else in the app's settings (secrets, scale, ...)
+          az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query "properties.template" --output json > template.json
+          jq --arg image "$IMAGE:$COMMIT" --arg name "$CONTAINER_NAME" '
+            del(.revisionSuffix)
+            | .containers |= map(if .name == $name then
+                .image = $image
+                | .probes = [
+                    { "type": "Startup",   "httpGet": { "path": "/health/live",  "port": 8080 }, "periodSeconds": 5,  "failureThreshold": 24 },
+                    { "type": "Liveness",  "httpGet": { "path": "/health/live",  "port": 8080 }, "periodSeconds": 15, "failureThreshold": 3 },
+                    { "type": "Readiness", "httpGet": { "path": "/health/ready", "port": 8080 }, "periodSeconds": 10, "failureThreshold": 3 }
+                  ]
+              else . end)
+            | { "properties": { "template": . } }' template.json > patch.json
+          APP_ID=$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query id --output tsv)
+          az rest --method patch --url "https://management.azure.com$APP_ID?api-version=2025-01-01" --body @patch.json --output none
+
+          # the backend listens on 8080 inside the container
+          az containerapp ingress update --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --target-port 8080 --output none
+
+          FQDN=$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query "properties.configuration.ingress.fqdn" --output tsv)
+          echo "api-url=https://$FQDN" >> "$GITHUB_OUTPUT"
+
+      - name: Wait until the backend is healthy
+        env:
+          API_URL: ${{ steps.deploy.outputs.api-url }}
+        run: |
+          # the first request also wakes the app up if it was scaled to zero
+          for attempt in $(seq 1 40); do
+            BODY=$(curl -s --max-time 20 "$API_URL/health/ready" || true)
+            if [ "$BODY" = "Healthy" ]; then echo "The backend is healthy: $API_URL"; exit 0; fi
+            sleep 6
+          done
+          echo "::error::The backend didn't become healthy within 4 minutes."
+          az containerapp logs show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --type console --tail 60 || true
+          exit 1
+
+  frontend:
+    name: Frontend (build, Cloudflare Pages)
+    needs: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+
+      - name: Install Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build with the real API address
+        env:
+          VITE_API_URL: ${{ needs.backend.outputs.api-url }}
+        run: npm run build
+
+      - name: Upload to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.161.0 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-hash="$COMMIT"
+
+      - name: Check the site serves the new build
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl -fsS "https://$PAGES_PROJECT.pages.dev/" | grep -q '/assets/'; then echo "The site is live: https://$PAGES_PROJECT.pages.dev"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::https://$PAGES_PROJECT.pages.dev doesn't serve the new build yet."
+          exit 1
