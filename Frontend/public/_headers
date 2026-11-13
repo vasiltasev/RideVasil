@@ -1,0 +1,25 @@
+# Response headers for Cloudflare Pages (https://ridevasil.pages.dev). Vite copies this file into
+# dist/, and Pages applies every rule whose path matches (rules are combined).
+# Pages already serves index.html for page addresses like /my-rides, so no routing rule is needed.
+
+# Files in /assets have a fingerprint in their name (index-BAIfc11g.js); a new build gets new
+# names, so browsers may keep these for a year
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# the page itself is always checked again, so a new deployment shows up at once
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+# security headers for every response
+#   nosniff:            browsers don't guess file types
+#   X-Frame-Options:    no other site may show the app inside a frame (clickjacking)
+#   Referrer-Policy:    other sites only see the domain a visitor came from, never the full address
+#   Permissions-Policy: the app never uses the camera, microphone, location or payments
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
