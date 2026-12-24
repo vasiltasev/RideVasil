@@ -1,7 +1,7 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw/http";
 import { describe, expect, it } from "vitest";
-import { API, apiError, server } from "../test/server";
+import { API, apiError, DEMO_ON, server } from "../test/server";
 import { renderPage } from "../test/utils";
 import Login from "./Login";
 
@@ -69,5 +69,57 @@ describe("Login", () => {
     renderPage(<Login />, { route: { pathname: "/login", state: { registered: true, email: "ana@example.com" } }, path: "/login" });
 
     expect(screen.getByRole("status")).toHaveTextContent("We sent a confirmation link to ana@example.com");
+  });
+});
+
+describe("the demo on the login page", () => {
+  const open = () => renderPage(<Login />, { route: "/login", path: "/login" });
+
+  it("logs in as the chosen account without a password and says which routes have rides", async () => {
+    let sent;
+    server.use(DEMO_ON, http.post(`${API}/demo/login`, async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json({ token: "jwt-demo", refreshToken: "refresh-demo", role: "User" });
+    }));
+    const { user } = open();
+
+    await user.click(await screen.findByRole("button", { name: "Continue as Marko" }));
+
+    expect(await screen.findByTestId("location")).toHaveTextContent(/^\/$/);
+    expect(sent).toEqual({ account: "marko" });
+    expect(localStorage.getItem("token")).toBe("jwt-demo");
+    expect(localStorage.getItem("refreshToken")).toBe("refresh-demo");
+  });
+
+  it("names the cities with rides", async () => {
+    server.use(DEMO_ON);
+    open();
+
+    expect(await screen.findByText(/rides every day between Skopje and Ohrid or Bitola/)).toBeInTheDocument();
+  });
+
+  it("shows why a demo login failed and lets the visitor try again", async () => {
+    server.use(DEMO_ON, http.post(`${API}/demo/login`, () => apiError(429, "Too many requests. Please wait a minute and try again.")));
+    const { user } = open();
+
+    await user.click(await screen.findByRole("button", { name: "Continue as Ana" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests.");
+    expect(screen.getByRole("button", { name: "Continue as Ana" })).toBeEnabled();
+  });
+
+  it("explains the wait while the server wakes up", { timeout: 10000 }, async () => {
+    let answer;
+    const serverAwake = new Promise(resolve => { answer = resolve; });
+    server.use(http.get(`${API}/demo`, async () => {
+      await serverAwake;
+      return HttpResponse.json({ enabled: false, accounts: [], routes: [] });
+    }));
+    open();
+
+    expect(await screen.findByText(/Waking up the server/, {}, { timeout: 4000 })).toBeInTheDocument();
+    answer();
+    await waitFor(() => expect(screen.queryByText(/Waking up the server/)).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /continue as/i })).not.toBeInTheDocument();   // the demo is off
   });
 });

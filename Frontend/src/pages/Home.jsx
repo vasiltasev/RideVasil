@@ -9,6 +9,7 @@ import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
 import TextField from "../components/ui/TextField";
 import RideAlertPrompt from "../components/RideAlertPrompt";
+import DemoRoutes from "../components/DemoRoutes";
 import { API_HOST } from "../config";
 
 
@@ -20,7 +21,7 @@ const SORT_OPTIONS = [
   { value: "price:desc", label: "Highest price" }
 ];
 
-function Home() {
+function Home({ demoRoutes }) {
 
   const navigate = useNavigate();
 
@@ -387,6 +388,8 @@ function Home() {
 
         </Card>
 
+        {demoRoutes.length > 0 && <DemoRoutes routes={demoRoutes} />}
+
         <div className="rf-search-layout" style={layout}>
 
           {/* FILTER PANEL (on phones it opens with this button) */}
@@ -700,7 +703,19 @@ function Home() {
 // remount when the link changes, e.g. clicking a ride alert while already on this page
 export default function HomePage() {
   const { search } = useLocation();
-  return <Home key={search} />;
+
+  // loaded here, not in Home, so the box doesn't disappear for a moment after every click on a route
+  const [demoRoutes, setDemoRoutes] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.get("/demo")
+      .then(res => { if (active) setDemoRoutes(res.data.routes); })
+      .catch(err => console.error("DEMO INFO ERROR", err));
+    return () => { active = false; };
+  }, []);
+
+  return <Home key={search} demoRoutes={demoRoutes} />;
 }
 
 

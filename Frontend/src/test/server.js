@@ -13,8 +13,21 @@ export const defaultHandlers = [
     HttpResponse.json({ id: "u-ana", name: "Ana", lastName: "Petrova", email: "ana@example.com", emailConfirmed: true })),
   http.get(`${API}/notifications/unread-count`, () => HttpResponse.json({ count: 0 })),
   http.get(`${API}/notifications`, () => HttpResponse.json([])),
-  http.get(`${API}/rides/messages/unread`, () => HttpResponse.json([]))
+  http.get(`${API}/rides/messages/unread`, () => HttpResponse.json([])),
+  // the demo is off unless a test switches it on with DEMO_ON
+  http.get(`${API}/demo`, () => HttpResponse.json({ enabled: false, accounts: [], routes: [] }))
 ];
+
+// server.use(DEMO_ON): the backend with Demo:Enabled = true
+export const DEMO_ON = http.get(`${API}/demo`, () => HttpResponse.json({
+  enabled: true,
+  accounts: [{ key: "ana", name: "Ana" }, { key: "marko", name: "Marko" }],
+  routes: [
+    { fromCityId: 1, fromCityName: "Skopje", toCityId: 3, toCityName: "Ohrid" },
+    { fromCityId: 3, fromCityName: "Ohrid", toCityId: 1, toCityName: "Skopje" },
+    { fromCityId: 1, fromCityName: "Skopje", toCityId: 2, toCityName: "Bitola" }
+  ]
+}));
 
 export const server = setupServer(...defaultHandlers);
 

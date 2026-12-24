@@ -344,6 +344,31 @@ namespace RideVasil.Tests.Services
             _service.ChangeProfilePictureAsync(_ana.Id, new MemoryStream(bytes), length ?? bytes.Length);
 
         [Fact]
+        public async Task The_shared_demo_accounts_cannot_change_their_picture()
+        {
+            var demo = new User { Id = RideVasil.Services.Demo.DemoPeople.Ana.Id, Name = "Ana" };
+            _users.GetByIdAsync(demo.Id).Returns(demo);
+
+            await Assert.ThrowsAsync<ForbiddenException>(() =>
+                _service.ChangeProfilePictureAsync(demo.Id, new MemoryStream(PngBytes), PngBytes.Length));
+
+            await _files.DidNotReceiveWithAnyArgs().SaveAsync(default!, default!);
+        }
+
+        [Fact]
+        public async Task Login_without_a_password_works_for_the_demo_accounts_only()
+        {
+            var demo = new User { Id = RideVasil.Services.Demo.DemoPeople.Marko.Id, Name = "Marko", Email = "marko.demo@ridefixer.example" };
+            _users.GetByIdAsync(demo.Id).Returns(demo);
+
+            Assert.NotNull(await _service.LoginToDemoAsync(demo.Id));
+            await Assert.ThrowsAsync<ForbiddenException>(() => _service.LoginToDemoAsync(_ana.Id));
+
+            demo.IsSuspended = true;
+            Assert.Null(await _service.LoginToDemoAsync(demo.Id));
+        }
+
+        [Fact]
         public async Task A_new_picture_is_saved_and_only_then_the_old_one_deleted()
         {
             _ana.ProfilePictureUrl = "/uploads/old.png";

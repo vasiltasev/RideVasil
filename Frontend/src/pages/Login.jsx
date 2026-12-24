@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Mail } from "lucide-react";
 import api from "../api/axios";
 import AuthWelcomePanel from "../components/AuthWelcomePanel";
+import DemoAccess from "../components/DemoAccess";
 import Button from "../components/ui/Button";
 import TextField from "../components/ui/TextField";
 
@@ -29,17 +30,21 @@ function Login() {
     });
   };
 
+  const openApp = (login) => {
+    localStorage.setItem("token", login.token);
+    // lets the app renew the login quietly when the token expires (see api/axios.js)
+    localStorage.setItem("refreshToken", login.refreshToken);
+
+    navigate(login.role === "Admin" ? "/admin" : "/");
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
 
     try {
       const response = await api.post("/users/login", form);
-      localStorage.setItem("token", response.data.token);
-      // lets the app renew the login quietly when the token expires (see api/axios.js)
-      localStorage.setItem("refreshToken", response.data.refreshToken);
-
-      navigate(response.data.role === "Admin" ? "/admin" : "/");
+      openApp(response.data);
     } catch (err) {
       if (err.response?.status === 401) {
         setError("Invalid email or password.");
@@ -92,6 +97,8 @@ function Login() {
               Your password was changed. Log in with your new password.
             </div>
           )}
+
+          <DemoAccess onLogin={openApp} />
 
           <div>
             <div style={overline}>WELCOME BACK</div>

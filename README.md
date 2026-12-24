@@ -8,6 +8,30 @@ other afterwards.
 
 It is my diploma thesis project: an ASP.NET Core backend, a React frontend and a PostgreSQL database.
 
+## Try it
+
+**Live: https://ridevasil.pages.dev** (the server sleeps when nobody visits, so the first visit can take about 30 seconds)
+
+No sign-up needed: on the login page, choose **Continue as Ana** or **Continue as Marko**. Every account can be
+both a driver and a passenger.
+
+There are made-up rides every day for the coming week on these routes, in both directions:
+
+- Skopje ↔ Ohrid
+- Skopje ↔ Bitola
+- Skopje ↔ Strumica
+
+What to try:
+
+1. Log in as Ana, and as Marko in a private window. They share a ride from Skopje to Ohrid: write in its chat
+   and watch the message arrive in the other window.
+2. As Marko, accept Ana's request for his ride from Bitola to Skopje. Ana is notified right away.
+3. Search one of the routes above and request a seat. The made-up drivers accept within about 15 seconds.
+4. Join the waiting list of a full ride.
+5. Rate the ride Ana and Marko finished yesterday.
+
+The demo data is rebuilt every day, so feel free to change anything. You can also register your own account.
+
 ## Features
 
 **Rides**
@@ -79,6 +103,9 @@ dotnet user-secrets set "Jwt:Key" "<a random string of at least 32 characters>"
 dotnet user-secrets set "Admin:Email" "<admin email>"
 dotnet user-secrets set "Admin:Password" "<admin password>"
 
+# optional: the demo accounts and rides (adds made-up users and rides to your local database)
+dotnet user-secrets set "Demo:Enabled" "true"
+
 # optional: real emails through Brevo (otherwise emails are printed to the console)
 dotnet user-secrets set "Brevo:ApiKey" "<your Brevo API key>"
 dotnet user-secrets set "Email:FromAddress" "<the sender address verified in Brevo>"
@@ -127,7 +154,7 @@ cd Backend
 dotnet test RideVasil.Tests/RideVasil.Tests.csproj
 ```
 
-- **458 unit tests** covering the business rules of every service, plus validation, email templates,
+- **488 unit tests** covering the business rules of every service, plus validation, email templates,
   time zones (North Macedonian summer and winter time) and the error middleware
 - **93% line coverage** of the Services project
 - Repositories are replaced with NSubstitute mocks, so the tests need no database and run in a few seconds
@@ -141,7 +168,7 @@ cd Backend
 dotnet test RideVasil.IntegrationTests/RideVasil.IntegrationTests.csproj
 ```
 
-- **105 integration tests** covering every area of the app: account flows (email confirmation,
+- **122 integration tests** covering every area of the app: account flows (email confirmation,
   password reset, refresh tokens, the login rate limit), authorization (401/403, suspended and closed
   accounts, forged tokens), the ride lifecycle and seat requests, ride search in real SQL, two
   passengers taking the last seat at the same moment, ratings, waiting lists, ride alerts,
@@ -159,7 +186,7 @@ cd Frontend
 npm test
 ```
 
-- **71 tests** with Vitest and React Testing Library: the axios client (login token, quiet refresh and
+- **77 tests** with Vitest and React Testing Library: the axios client (login token, quiet refresh and
   retry of an expired login, redirect to login), login, register, protected pages, ride search, my
   requests, the notification bell, the ride chat and the form validation rules
 - MSW (Mock Service Worker) answers as the backend, so the app's real axios code runs without a server

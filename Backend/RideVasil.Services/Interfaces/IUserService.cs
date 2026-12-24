@@ -7,6 +7,10 @@ public interface IUserService
     Task RegisterAsync(UserRegisterRequest request);
     Task<LoginResponse?> LoginAsync(UserLoginRequest request);
 
+    // logs in as one of the two shared demo accounts without a password (see DemoService);
+    // null if it doesn't exist or an admin suspended it
+    Task<LoginResponse?> LoginToDemoAsync(Guid userId);
+
     // new token pair for a valid refresh token (which is used up); null if it is invalid/expired/used
     Task<LoginResponse?> RefreshAsync(string refreshToken);
 

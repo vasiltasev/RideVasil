@@ -156,6 +156,9 @@ else
     builder.Services.AddSingleton<IFileStorage>(new RideVasil.Services.Storage.LocalFileStorage(uploadsPath));
 }
 
+builder.Services.AddScoped<IDemoRepository, DemoRepository>();
+builder.Services.AddScoped<IDemoService, DemoService>();
+
 builder.Services.AddScoped<IEmailTokenRepository, EmailTokenRepository>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 
@@ -197,6 +200,11 @@ builder.Services.AddHostedService<RideReminderService>();
 
 // lifts temporary suspensions when they end (checks every 5 minutes)
 builder.Services.AddHostedService<SuspensionExpiryService>();
+
+// demo accounts and rides for visitors (Demo:Enabled, or Demo__Enabled as an environment variable; off by default)
+var demoEnabled = DemoService.IsEnabled(builder.Configuration);
+if (demoEnabled)
+    builder.Services.AddHostedService<DemoDataService>();
 
 // Behind a hosting proxy (Render, Railway, Azure, nginx...) every request arrives from the proxy's
 // address. The proxy puts the visitor's real address in the X-Forwarded-For header (and "https" in
@@ -404,6 +412,22 @@ using (var scope = app.Services.CreateScope())
     {
         var userService = scope.ServiceProvider.GetRequiredService<IUserService>();
         app.Logger.LogInformation("{Result}", await userService.EnsureAdminAccountAsync(adminEmail, adminPassword));
+    }
+
+    // The server sleeps when nobody visits, so a nightly job alone could miss days: also bring the
+    // demo data up to date here, before the first request is answered.
+    if (demoEnabled)
+    {
+        try
+        {
+            var refreshed = await scope.ServiceProvider.GetRequiredService<IDemoService>().RefreshIfNeededAsync();
+            app.Logger.LogInformation("Demo data {Result}", refreshed ? "refreshed" : "is up to date");
+        }
+        catch (Exception ex)
+        {
+            // the app works without the demo; the background job tries again
+            app.Logger.LogError(ex, "Refreshing the demo data failed");
+        }
     }
 }
 

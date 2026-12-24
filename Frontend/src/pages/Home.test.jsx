@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw/http";
 import { describe, expect, it } from "vitest";
-import { API, apiError, server } from "../test/server";
+import { API, apiError, DEMO_ON, server } from "../test/server";
 import { logIn, renderPage } from "../test/utils";
 import Home from "./Home";
 
@@ -146,5 +146,26 @@ describe("requesting a seat", () => {
     await user.click(screen.getByRole("button", { name: /request seat/i }));
 
     expect(await screen.findByText("This ride is full. Join the waiting list instead.")).toBeInTheDocument();
+  });
+});
+
+describe("the demo routes", () => {
+  it("clicking a route searches it, and the routes stay on the page", async () => {
+    logIn();
+    server.use(DEMO_ON);
+    const queries = searchReturns([ride()]);
+    const { user } = renderPage(<Home />);
+
+    await user.click(await screen.findByRole("button", { name: "Skopje to Ohrid" }));
+
+    expect(await screen.findByText("Marko Stojanov")).toBeInTheDocument();
+    expect(queries[0]).toMatchObject({ FromCityId: "1", ToCityId: "3" });
+    expect(screen.getByRole("button", { name: "Ohrid to Skopje" })).toBeInTheDocument();
+  });
+
+  it("are not shown when the demo is off", async () => {
+    await openSearch([ride()]);
+
+    expect(screen.queryByText("Routes with rides this week")).not.toBeInTheDocument();
   });
 });

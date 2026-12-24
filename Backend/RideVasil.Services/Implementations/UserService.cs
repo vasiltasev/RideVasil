@@ -6,6 +6,7 @@ using RideVasil.Domain.Enums;
 using RideVasil.Domain.Models;
 using RideVasil.Repositories.Implementations;
 using RideVasil.Repositories.Interfaces;
+using RideVasil.Services.Demo;
 using RideVasil.Services.DTOs.Users;
 using RideVasil.Services.Exceptions;
 using RideVasil.Services.Helpers;
@@ -173,6 +174,22 @@ namespace RideVasil.Services.Implementations
 
         return await IssueTokensAsync(user);
        }
+
+        public async Task<LoginResponse?> LoginToDemoAsync(Guid userId)
+        {
+            // no password is checked here, so never for any other account
+            if (!DemoPeople.IsShared(userId))
+                throw new ForbiddenException("Not a demo account");
+
+            var user = await _userRepository.GetByIdAsync(userId);
+
+            if (user == null || user.IsDeleted || user.IsSuspended)
+                return null;
+
+            await _refreshTokenRepository.DeleteOldForUserAsync(user.Id);
+
+            return await IssueTokensAsync(user);
+        }
 
         public async Task<LoginResponse?> RefreshAsync(string refreshToken)
         {
@@ -378,6 +395,10 @@ namespace RideVasil.Services.Implementations
 
             if (user == null || user.IsDeleted)
                 throw new NotFoundException("User not found");
+
+            // every visitor would see the picture
+            if (DemoPeople.IsShared(userId))
+                throw new ForbiddenException("The demo accounts can't change their photo. Create your own account to try this.");
 
             if (length <= 0)
                 throw new BadRequestException("File is required");
