@@ -3,6 +3,7 @@ using RideVasil.Repositories.Interfaces;
 using RideVasil.Services.DTOs.Notifications;
 using RideVasil.Services.Exceptions;
 using RideVasil.Services.Interfaces;
+using RideVasil.Services.Localization;
 
 namespace RideVasil.Services.Implementations
 {
@@ -49,7 +50,7 @@ namespace RideVasil.Services.Implementations
             _realtimeNotifier = realtimeNotifier;
         }
 
-        public async Task<List<NotificationResponse>> GetMineAsync(Guid userId)
+        public async Task<List<NotificationResponse>> GetMineAsync(Guid userId, string? language = null)
         {
             var notifications = await _notificationRepository.GetForUserAsync(userId, ListSize);
 
@@ -57,7 +58,7 @@ namespace RideVasil.Services.Implementations
             {
                 Id = n.Id,
                 Type = n.Type,
-                Message = n.Message,
+                Message = Translator.Notification(n.Type, n.Message, language),
                 Link = n.Link,
                 RideId = n.RideId,
                 IsRead = n.IsRead,

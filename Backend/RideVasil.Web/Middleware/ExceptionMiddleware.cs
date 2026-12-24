@@ -48,7 +48,7 @@ public class ExceptionMiddleware
         var response = new
         {
             StatusCode = context.Response.StatusCode,
-            Message = message
+            Message = context.Translate(message)   // Macedonian when the website is
         };
 
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions

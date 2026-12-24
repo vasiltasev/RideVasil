@@ -6,6 +6,7 @@ import Card from "./ui/Card";
 import TextField from "./ui/TextField";
 import { LIMITS } from "../utils/validation";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
@@ -16,6 +17,7 @@ const READ_DELAY_MS = 1200;
 // members: [{ id, name, url }]; your own messages (myId) are shown on the right.
 // unreadCount shows an "N new" label; onRead is called once the chat has been on screen for a moment.
 export default function GroupChat({ members = [], messages = [], myId, text, onTextChange, onSend, unreadCount = 0, onRead }) {
+  const { t } = useTranslation();
   const cardRef = useRef(null);
   const inView = useInView(cardRef);
   const pageVisible = usePageVisible();
@@ -37,10 +39,10 @@ export default function GroupChat({ members = [], messages = [], myId, text, onT
     <Card ref={cardRef} style={chatCard}>
       <div style={cardTop}>
         <div style={titleRow}>
-          <h2 style={cardTitle}>Group chat</h2>
-          {unreadCount > 0 && <span style={newBadge}>{unreadCount} new</span>}
+          <h2 style={cardTitle}>{t("groupChat.groupChat")}</h2>
+          {unreadCount > 0 && <span style={newBadge}>{t("groupChat.newCount", { count: unreadCount })}</span>}
         </div>
-        <span style={mutedSmall}>Ride members only</span>
+        <span style={mutedSmall}>{t("groupChat.rideMembersOnly")}</span>
       </div>
 
       <div style={memberAvatars}>
@@ -51,7 +53,7 @@ export default function GroupChat({ members = [], messages = [], myId, text, onT
 
       <div style={divider} />
 
-      <div style={eyebrowMuted}>TRIP CONVERSATION</div>
+      <div style={eyebrowMuted}>{t("groupChat.tripConversationLabel")}</div>
 
       <ChatMessages messages={messages} myId={myId} />
 
@@ -63,13 +65,13 @@ export default function GroupChat({ members = [], messages = [], myId, text, onT
         }}
       >
         <TextField
-          label="Message"
-          placeholder="Write to the group…"
+          label={t("groupChat.message")}
+          placeholder={t("groupChat.writeToTheGroup")}
           maxLength={LIMITS.messageMax}
           value={text || ""}
           onChange={(e) => onTextChange(e.target.value)}
         />
-        <Button type="submit" icon={Send}>Send</Button>
+        <Button type="submit" icon={Send}>{t("groupChat.send")}</Button>
       </form>
     </Card>
   );
@@ -106,6 +108,7 @@ function usePageVisible() {
 
 // scrollable message list that keeps the newest message in view
 function ChatMessages({ messages, myId }) {
+  const { t } = useTranslation();
   const listRef = useRef(null);
 
   useEffect(() => {
@@ -115,14 +118,14 @@ function ChatMessages({ messages, myId }) {
   return (
     <div ref={listRef} style={messageList}>
       {messages.length === 0 && (
-        <p style={mutedText}>No messages yet. Say hi to your fellow travelers!</p>
+        <p style={mutedText}>{t("groupChat.noMessagesYetSayHi")}</p>
       )}
 
       {messages.map(m => {
         const mine = myId && m.senderId === myId;
         return (
           <div key={m.id} style={{ ...messageItem, alignItems: mine ? "flex-end" : "flex-start" }}>
-            <span style={senderName}>{mine ? "You" : m.senderName}</span>
+            <span style={senderName}>{mine ? t("common.you") : m.senderName}</span>
             <div style={{ ...bubble, background: mine ? "var(--rf-accent-soft)" : "var(--rf-muted)" }}>
               {m.text}
             </div>

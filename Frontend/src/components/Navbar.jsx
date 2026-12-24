@@ -5,36 +5,39 @@ import api from "../api/axios";
 import Avatar from "./ui/Avatar";
 import BrandLogo from "./ui/BrandLogo";
 import Button from "./ui/Button";
+import LanguageSwitch from "./LanguageSwitch";
 import NotificationBell from "./NotificationBell";
 import { logout } from "../api/auth";
 import { useUnreadChats } from "../realtime/unreadChats";
 import { API_HOST } from "../config";
 import VerifyEmailBanner from "./VerifyEmailBanner";
+import { useTranslation } from "react-i18next";
 
 const SECTIONS = [
-  { key: "find", label: "Find a ride", to: "/" },
-  { key: "journeys", label: "My journeys", to: "/upcoming-rides" },
-  { key: "driver", label: "Driver hub", to: "/my-rides" }
+  { key: "find", labelKey: "common.findRide", to: "/" },
+  { key: "journeys", labelKey: "navbar.myJourneys", to: "/upcoming-rides" },
+  { key: "driver", labelKey: "navbar.driverHub", to: "/my-rides" }
 ];
 
 const JOURNEY_TABS = [
-  { label: "Upcoming rides", to: "/upcoming-rides" },
-  { label: "Past rides", to: "/past-rides" },
-  { label: "Rate rides", to: "/rate-rides" },
-  { label: "Sent requests", to: "/my-requests" },
-  { label: "Waiting lists", to: "/waiting-lists" },
-  { label: "Ride alerts", to: "/ride-alerts" }
+  { labelKey: "navbar.upcomingRides", to: "/upcoming-rides" },
+  { labelKey: "navbar.pastRides", to: "/past-rides" },
+  { labelKey: "navbar.rateRides", to: "/rate-rides" },
+  { labelKey: "navbar.sentRequests", to: "/my-requests" },
+  { labelKey: "navbar.waitingLists", to: "/waiting-lists" },
+  { labelKey: "navbar.rideAlerts", to: "/ride-alerts" }
 ];
 
 // which top-level section the current URL belongs to (null = none, e.g. profile)
 function getSection(path) {
   if (path === "/") return "find";
-  if (JOURNEY_TABS.some(t => path.startsWith(t.to))) return "journeys";
+  if (JOURNEY_TABS.some(tab => path.startsWith(tab.to))) return "journeys";
   if (path.startsWith("/my-rides") || path.startsWith("/create-ride")) return "driver";
   return null;
 }
 
 function Navbar() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const path = pathname.toLowerCase();
@@ -83,7 +86,7 @@ function Navbar() {
   const unreadFor = { journeys: unreadChats.passenger, driver: unreadChats.driver, "/upcoming-rides": unreadChats.passenger };
 
   const section = getSection(path);
-  const activeTab = JOURNEY_TABS.find(t => path.startsWith(t.to));
+  const activeTab = JOURNEY_TABS.find(item => path.startsWith(item.to));
 
   // on a phone the tab row scrolls sideways: bring the current tab into view
   useEffect(() => {
@@ -114,9 +117,9 @@ function Navbar() {
                 className={`rf-nav-pill${active ? " rf-active" : ""}`}
                 onClick={() => navigate(s.to)}
                 style={active ? { ...navPill, ...navPillActive } : navPill}
-                aria-label={unread ? `${s.label}, ${unread} unread messages` : undefined}
+                aria-label={unread ? t("common.unreadMessages", { label: t(s.labelKey), count: unread }) : undefined}
               >
-                {s.label}
+                {t(s.labelKey)}
                 {unread > 0 && <span style={countBadge}>{unread > 9 ? "9+" : unread}</span>}
               </button>
             );
@@ -126,12 +129,15 @@ function Navbar() {
         <div className="rf-nav-actions" style={actions}>
           {/* on phones only the + icon shows (see .rf-nav-create in index.css) */}
           <div className="rf-nav-create">
-            <Button icon={Plus} onClick={() => navigate("/create-ride")} aria-label="Create ride">
-              <span className="rf-hide-phone">Create ride</span>
+            <Button icon={Plus} onClick={() => navigate("/create-ride")} aria-label={t("common.createRide")}>
+              <span className="rf-hide-phone">{t("common.createRide")}</span>
             </Button>
           </div>
 
-          <NotificationBell />
+          <LanguageSwitch />
+
+          {/* the key reloads the notifications in the new language */}
+          <NotificationBell key={i18n.language} />
 
           <div ref={menuRef} style={{ position: "relative" }}>
             <button
@@ -159,7 +165,7 @@ function Navbar() {
                   style={menuItem}
                   onClick={() => { setMenuOpen(false); navigate("/profile"); }}
                 >
-                  <User size={16} strokeWidth={1.5} /> Profile
+                  <User size={16} strokeWidth={1.5} /> {t("navbar.profile")}
                 </button>
                 <button
                   type="button"
@@ -168,7 +174,7 @@ function Navbar() {
                   style={{ ...menuItem, color: "var(--rf-text-danger)" }}
                   onClick={handleLogout}
                 >
-                  <LogOut size={16} strokeWidth={1.5} /> Log out
+                  <LogOut size={16} strokeWidth={1.5} /> {t("common.logOut")}
                 </button>
               </div>
             )}
@@ -179,20 +185,20 @@ function Navbar() {
       {/* MY JOURNEYS TABS */}
       {activeTab && (
         <div className="rf-tabs" style={tabs} ref={tabsRef}>
-          {JOURNEY_TABS.map(t => {
-            const active = t === activeTab;
-            const unread = unreadFor[t.to] || 0;
+          {JOURNEY_TABS.map(item => {
+            const active = item === activeTab;
+            const unread = unreadFor[item.to] || 0;
             return (
               <button
-                key={t.to}
+                key={item.to}
                 data-active={active || undefined}
                 type="button"
                 className="rf-tab"
-                onClick={() => navigate(t.to)}
+                onClick={() => navigate(item.to)}
                 style={active ? { ...tab, ...tabActive } : tab}
-                aria-label={unread ? `${t.label}, ${unread} unread messages` : undefined}
+                aria-label={unread ? t("common.unreadMessages", { label: t(item.labelKey), count: unread }) : undefined}
               >
-                {t.label}
+                {t(item.labelKey)}
                 {unread > 0 && <span style={countBadge}>{unread > 9 ? "9+" : unread}</span>}
               </button>
             );

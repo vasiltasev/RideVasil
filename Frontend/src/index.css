@@ -58,6 +58,25 @@ body {
   margin: 0;
 }
 
+/* small laptops and tablets: tighter top bar, so the menu, the buttons and the language switch stay on one row */
+@media (min-width: 901px) and (max-width: 1100px) {
+
+  .rf-nav-row {
+    padding: 0 24px !important;
+    gap: 8px !important;
+  }
+
+  .rf-nav-links .rf-nav-pill,
+  .rf-nav-create .rf-btn {
+    padding: 0 10px !important;
+  }
+
+  .rf-nav-actions {
+    gap: 12px !important;
+  }
+
+}
+
 @media (max-width: 900px) {
 
   .page-layout {
@@ -144,6 +163,42 @@ body {
   --rf-font: 'Lato', system-ui, sans-serif;
 }
 
+/* Lato on Google Fonts has no Cyrillic letters, so Macedonian uses a similar font that does */
+html[lang="mk"] {
+  --rf-font: 'Commissioner', system-ui, sans-serif;
+}
+
+/* "EN | МК" (LanguageSwitch) */
+.rf-lang {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--rf-font);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rf-text-secondary);
+  cursor: pointer;
+}
+.rf-lang span + span {
+  margin-left: 7px;
+  padding-left: 7px;
+  border-left: 1px solid var(--rf-border);
+}
+.rf-lang span[data-active="true"] { color: var(--rf-text); }
+.rf-lang span[data-active="false"]:hover { color: var(--rf-coral); }
+
+/* credit line in the top left corner (MadeBy) */
+.rf-made-by {
+  padding: 8px 56px 0;
+  font-family: var(--rf-font);
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--rf-text-secondary);
+  opacity: 0.8;
+}
+
 /* RIDE FIXER — states that inline styles can't express */
 
 .rf-btn-primary:hover { background: var(--rf-coral-dark) !important; }
@@ -226,6 +281,10 @@ body {
 
   .rf-page {
     padding: 28px 20px 48px !important;
+  }
+
+  .rf-made-by {
+    padding: 6px 20px 0;
   }
 
   .rf-search-bar,
@@ -367,6 +426,16 @@ body {
 
   .rf-nav-actions {
     gap: 14px !important;
+  }
+
+  /* the top bar only has room for the language you would switch to */
+  .rf-nav-row .rf-lang span[data-active="true"] {
+    display: none;
+  }
+  .rf-nav-row .rf-lang span {
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+    border-left: none !important;
   }
 
   /* notifications: a full-width panel under the top bar */

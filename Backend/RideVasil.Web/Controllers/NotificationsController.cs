@@ -26,7 +26,7 @@ namespace RideVasil.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> GetMine()
         {
-            return Ok(await _notificationService.GetMineAsync(GetUserId()));
+            return Ok(await _notificationService.GetMineAsync(GetUserId(), HttpContext.Language()));
         }
 
         [HttpGet("unread-count")]

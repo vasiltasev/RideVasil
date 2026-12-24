@@ -1,8 +1,10 @@
 import { useNavigate } from "react-router-dom";
 import { logout } from "../api/auth";
+import { useTranslation } from "react-i18next";
 
 // Bottom bar shown on every signed-in page (rendered by ProtectedRoute)
 export default function AppFooter() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -12,12 +14,12 @@ export default function AppFooter() {
 
   return (
     <footer className="rf-footer" style={footer}>
-      <span>Ride Fixer · A better way to go together.</span>
+      <span>{t("footer.rideFixerABetterWay")}</span>
 
       <div style={links}>
-        <button type="button" className="rf-link" style={link} onClick={() => navigate("/help-safety")}>Help &amp; safety</button>
-        <button type="button" className="rf-link" style={link} onClick={() => navigate("/community-guidelines")}>Community guidelines</button>
-        <button type="button" className="rf-link" style={link} onClick={handleLogout}>Log out</button>
+        <button type="button" className="rf-link" style={link} onClick={() => navigate("/help-safety")}>{t("footer.helpSafety")}</button>
+        <button type="button" className="rf-link" style={link} onClick={() => navigate("/community-guidelines")}>{t("footer.communityGuidelines")}</button>
+        <button type="button" className="rf-link" style={link} onClick={handleLogout}>{t("common.logOut")}</button>
       </div>
     </footer>
   );

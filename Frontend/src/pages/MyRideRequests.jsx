@@ -10,10 +10,15 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import RouteMap from "../components/ui/RouteMap";
 import StatusBadge from "../components/ui/StatusBadge";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDate, formatTime } from "../utils/dates";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function MyRideRequests() {
+  const { t } = useTranslation();
   const [requests, setRequests] = useState([]);
   const [declined, setDeclined] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,9 +55,9 @@ function MyRideRequests() {
       console.error("FETCH ERROR:", err);
 
       if (err.response?.status === 401)
-        setError("Session expired. Please login again.");
+        setError(i18n.t("myRequests.sessionExpiredPleaseLoginAgain"));
       else
-        setError("Failed to load ride requests.");
+        setError(i18n.t("myRequests.failedToLoadRideRequests"));
 
     } finally {
       setLoading(false);
@@ -74,9 +79,9 @@ function MyRideRequests() {
 
       console.error("CANCEL ERROR:", err);
 
-      let message = "Failed to cancel request.";
+      let message = i18n.t("myRequests.failedToCancelRequest");
       if (err.response?.status === 400) message = err.response.data.message;
-      else if (err.response?.status === 401) message = "Session expired. Login again.";
+      else if (err.response?.status === 401) message = i18n.t("myRequests.sessionExpiredLoginAgain");
 
       setCancelErrors(prev => ({ ...prev, [requestId]: message }));
 
@@ -91,8 +96,8 @@ function MyRideRequests() {
   const renderRoute = (req) => (
     <div className="rf-route-row" style={routeRow}>
       <div style={routeEnd}>
-        <div style={routeLabel}>FROM</div>
-        <div className="rf-city" style={cityName}>{req.fromCityName}</div>
+        <div style={routeLabel}>{t("common.fromLabel")}</div>
+        <div className="rf-city" style={cityName}>{cityLabel(req.fromCityName)}</div>
       </div>
       <div className="rf-route-line" style={routeLine}>
         <span style={routeDot} />
@@ -100,8 +105,8 @@ function MyRideRequests() {
         <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
       </div>
       <div style={routeEnd}>
-        <div style={routeLabel}>TO</div>
-        <div className="rf-city" style={cityName}>{req.toCityName}</div>
+        <div style={routeLabel}>{t("common.toLabel")}</div>
+        <div className="rf-city" style={cityName}>{cityLabel(req.toCityName)}</div>
       </div>
     </div>
   );
@@ -110,9 +115,9 @@ function MyRideRequests() {
     const d = new Date(req.departureTime);
     return (
       <div style={fact}>
-        <div style={factLabel}>Departure</div>
+        <div style={factLabel}>{t("common.departure")}</div>
         <div style={factValue}>
-          {d.toLocaleDateString()} · {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+          {formatDate(d)} · {formatTime(d)}
         </div>
       </div>
     );
@@ -124,13 +129,13 @@ function MyRideRequests() {
         <Avatar size={40} name={`${req.driverName} ${req.driverLastName}`} src={photo(req.driverProfilePictureUrl)} />
         <div>
           <div style={strong}>{req.driverName} {req.driverLastName}</div>
-          <div style={subLine}>Driver</div>
+          <div style={subLine}>{t("common.driver")}</div>
         </div>
       </div>
 
       {req.passengers?.length > 0 && (
         <div style={fact}>
-          <div style={factLabel}>Passengers</div>
+          <div style={factLabel}>{t("common.passengers")}</div>
           <div style={passengerList}>
             {req.passengers.map(p => (
               <span key={p.id} style={passenger} onClick={() => navigate(`/users/${p.id}/reviews`)}>
@@ -144,7 +149,7 @@ function MyRideRequests() {
 
       {req.externalPassengers?.length > 0 && (
         <div style={fact}>
-          <div style={factLabel}>Additional passengers</div>
+          <div style={factLabel}>{t("common.additionalPassengers")}</div>
           <div style={factValue}>
             {req.externalPassengers.map(p => `${p.name} ${p.lastName}`).join(" · ")}
           </div>
@@ -163,12 +168,12 @@ function MyRideRequests() {
 
         <div style={intro}>
           <div>
-            <div style={eyebrow}>ONE STEP CLOSER TO GOING</div>
-            <h1 style={pageTitle}>My sent requests</h1>
-            <p style={pageSubtitle}>Keep track of the seats you’ve requested. You’ll see here when a driver responds.</p>
+            <div style={eyebrow}>{t("myRequests.oneStepCloserToGoingLabel")}</div>
+            <h1 style={pageTitle}>{t("myRequests.mySentRequests")}</h1>
+            <p style={pageSubtitle}>{t("myRequests.keepTrackOfTheSeats")}</p>
           </div>
           {!loading && requests.length > 0 && (
-            <StatusBadge tone="accent">{requests.length} pending</StatusBadge>
+            <StatusBadge tone="accent">{t("myRequests.pendingCount", { count: requests.length })}</StatusBadge>
           )}
         </div>
 
@@ -180,15 +185,15 @@ function MyRideRequests() {
 
           <div style={mainColumn}>
 
-            {loading && <p style={mutedText}>Loading requests…</p>}
+            {loading && <p style={mutedText}>{t("myRequests.loadingRequests")}</p>}
 
             {!loading && !error && requests.length === 0 && (
               <Card style={emptyState}>
                 <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-                <h2 style={cardTitle}>No pending requests</h2>
-                <p style={emptyText}>Seat requests you send stay here until the driver responds.</p>
+                <h2 style={cardTitle}>{t("myRequests.noPendingRequests")}</h2>
+                <p style={emptyText}>{t("myRequests.seatRequestsYouSendStay")}</p>
                 <Button variant="secondary" icon={Search} onClick={() => navigate("/")}>
-                  Find a ride
+                  {t("common.findRide")}
                 </Button>
               </Card>
             )}
@@ -197,8 +202,8 @@ function MyRideRequests() {
               <div key={req.id} style={requestBlock}>
                 <Card>
                   <div style={cardTop}>
-                    <span style={eyebrow}>SEAT REQUEST</span>
-                    <StatusBadge tone="accent">Pending</StatusBadge>
+                    <span style={eyebrow}>{t("myRequests.seatRequestLabel")}</span>
+                    <StatusBadge tone="accent">{t("myRequests.pending")}</StatusBadge>
                   </div>
 
                   {renderRoute(req)}
@@ -210,13 +215,13 @@ function MyRideRequests() {
 
                   <div style={waitingBox}>
                     <Clock3 size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-                    <span>Waiting for {req.driverName} to respond. Your request is pending — a seat is not confirmed yet.</span>
+                    <span>{t("myRequests.waitingFor", { name: req.driverName })}</span>
                   </div>
 
                   <div style={actionRow}>
-                    <span style={mutedSmall}>Not going anymore? You can withdraw your request.</span>
+                    <span style={mutedSmall}>{t("myRequests.notGoingAnymoreYouCan")}</span>
                     <Button variant="danger" onClick={() => setCancelTarget(req)}>
-                      Cancel request
+                      {t("myRequests.cancelRequest")}
                     </Button>
                   </div>
 
@@ -227,16 +232,16 @@ function MyRideRequests() {
                 <div className="rf-steps" style={steps}>
                   <div style={step}>
                     <CheckCircle2 size={18} strokeWidth={1.5} color="var(--rf-text-success)" />
-                    <span style={stepDone}>Request sent</span>
+                    <span style={stepDone}>{t("myRequests.requestSent")}</span>
                   </div>
                   <span className="rf-step-line" style={stepLine} />
                   <div style={step}>
                     <Clock3 size={18} strokeWidth={1.5} color="var(--rf-coral)" />
-                    <span style={stepCurrent}>Driver’s response</span>
+                    <span style={stepCurrent}>{t("myRequests.driversResponse")}</span>
                   </div>
                   <span className="rf-step-line" style={stepLine} />
                   <div style={step}>
-                    <span style={stepTodo}>Ready to ride</span>
+                    <span style={stepTodo}>{t("myRequests.readyToRide")}</span>
                   </div>
                 </div>
               </div>
@@ -246,13 +251,13 @@ function MyRideRequests() {
 
             {!loading && declined.length > 0 && (
               <>
-                <h2 style={{ ...cardTitle, marginTop: "8px" }}>Declined</h2>
+                <h2 style={{ ...cardTitle, marginTop: "8px" }}>{t("myRequests.declined")}</h2>
 
                 {declined.map(req => (
                   <Card key={req.id}>
                     <div style={cardTop}>
-                      <span style={eyebrow}>SEAT REQUEST</span>
-                      <StatusBadge tone="danger">Declined</StatusBadge>
+                      <span style={eyebrow}>{t("myRequests.seatRequestLabel")}</span>
+                      <StatusBadge tone="danger">{t("myRequests.declined")}</StatusBadge>
                     </div>
 
                     {renderRoute(req)}
@@ -263,9 +268,9 @@ function MyRideRequests() {
                     {renderPeople(req)}
 
                     <div style={actionRow}>
-                      <span style={mutedSmall}>The driver can’t take you on this ride. Try another one.</span>
+                      <span style={mutedSmall}>{t("myRequests.theDriverCantTakeYou")}</span>
                       <Button variant="secondary" icon={Search} onClick={() => navigate("/")}>
-                        Find another ride
+                        {t("myRequests.findAnotherRide")}
                       </Button>
                     </div>
                   </Card>
@@ -279,15 +284,15 @@ function MyRideRequests() {
 
           <div style={sideColumn}>
 
-            {first && <RouteMap from={first.fromCityName} to={first.toCityName} />}
+            {first && <RouteMap from={cityLabel(first.fromCityName)} to={cityLabel(first.toCityName)} />}
 
             <div style={nextCard}>
-              <h2 style={cardTitle}>What happens next?</h2>
+              <h2 style={cardTitle}>{t("myRequests.whatHappensNext")}</h2>
               <p style={nextText}>
-                Once the driver accepts, the trip will appear in Upcoming rides, with passenger details and a group chat.
+                {t("myRequests.onceTheDriverAcceptsThe")}
               </p>
               <Button variant="secondary" icon={Search} onClick={() => navigate("/")} style={{ alignSelf: "flex-start" }}>
-                Find another ride
+                {t("myRequests.findAnotherRide")}
               </Button>
             </div>
 
@@ -299,10 +304,10 @@ function MyRideRequests() {
 
       <ConfirmDialog
         open={cancelTarget != null}
-        title="Cancel this request?"
-        description="Your seat request will be withdrawn, and you won't be able to request this ride again."
-        cancelLabel="Keep request"
-        confirmLabel={cancelling ? "Cancelling…" : "Cancel request"}
+        title={t("myRequests.cancelThisRequest")}
+        description={t("myRequests.yourSeatRequestWillBe")}
+        cancelLabel={t("myRequests.keepRequest")}
+        confirmLabel={cancelling ? t("myRequests.cancelling") : t("myRequests.cancelRequest")}
         confirmVariant="dark"
         busy={cancelling}
         onCancel={() => setCancelTarget(null)}

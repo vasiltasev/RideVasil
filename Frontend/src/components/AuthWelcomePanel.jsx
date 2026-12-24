@@ -1,7 +1,9 @@
 import { Route } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 // Left-hand welcome panel shared by the Login and Register pages
 export default function AuthWelcomePanel() {
+  const { t } = useTranslation();
   return (
     <div className="rf-auth-welcome" style={welcomePanel}>
 
@@ -13,23 +15,23 @@ export default function AuthWelcomePanel() {
       </div>
 
       <div style={welcomeMessage}>
-        <div style={overline}>LESS SOLO. MORE TOGETHER.</div>
-        <h2 style={heroTitle}>Good company.<br />Great journeys.</h2>
+        <div style={overline}>{t("welcome.lessSoloMoreTogetherLabel")}</div>
+        <h2 style={heroTitle}>{t("welcome.goodCompany")}<br />{t("welcome.greatJourneys")}</h2>
         <p style={heroText}>
-          A seat to share. A new place to go.<br />
-          Find your people along the way.
+          {t("welcome.aSeatToShareA")}<br />
+          {t("welcome.findYourPeopleAlongThe")}
         </p>
       </div>
 
       <div style={photo}>
         <div style={sticker}>
           <Route size={18} strokeWidth={1.75} color="#E35336" />
-          <span>THE BEST PART IS WHO YOU GO WITH.</span>
+          <span>{t("welcome.theBestPartIsWhoLabel")}</span>
         </div>
       </div>
 
       <div style={signature}>
-        <span>Your next chapter starts here.</span>
+        <span>{t("welcome.yourNextChapterStartsHere")}</span>
         <span style={{ color: "#796A5D" }}>↗</span>
       </div>
 
@@ -69,6 +71,7 @@ const brandMark = {
 };
 
 const brandName = {
+  fontFamily: "'Lato', system-ui, sans-serif",   // the logo looks the same in every language
   fontSize: "25px",
   fontWeight: 900,
   letterSpacing: "-0.7px",

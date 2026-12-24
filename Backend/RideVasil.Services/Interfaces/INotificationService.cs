@@ -4,7 +4,7 @@ namespace RideVasil.Services.Interfaces
 {
     public interface INotificationService
     {
-        Task<List<NotificationResponse>> GetMineAsync(Guid userId);
+        Task<List<NotificationResponse>> GetMineAsync(Guid userId, string? language = null);
 
         Task<int> GetUnreadCountAsync(Guid userId);
 

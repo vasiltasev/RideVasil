@@ -47,7 +47,7 @@ builder.Services.AddControllers()
             return new BadRequestObjectResult(new
             {
                 statusCode = 400,
-                message = missing ? $"{field} is required" : $"{field} has an invalid value"
+                message = context.HttpContext.Translate(missing ? $"{field} is required" : $"{field} has an invalid value")
             });
         };
     });
@@ -256,9 +256,9 @@ builder.Services.AddRateLimiter(options =>
             ? "Too many login attempts. Please wait a minute and try again."
             : "Too many requests. Please wait a minute and try again.";
 
-        context.HttpContext.Response.ContentType = "application/json";
+        context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
         await context.HttpContext.Response.WriteAsync(
-            $"{{\"statusCode\":429,\"message\":\"{message}\"}}",
+            $"{{\"statusCode\":429,\"message\":\"{context.HttpContext.Translate(message)}\"}}",
             cancellationToken);
     };
 });

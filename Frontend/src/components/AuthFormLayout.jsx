@@ -1,9 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import AuthWelcomePanel from "./AuthWelcomePanel";
+import LanguageSwitch from "./LanguageSwitch";
+import { useTranslation } from "react-i18next";
 
 // The frame of the login / register style pages: road photo panel on the left (hidden on phones),
 // the form column on the right with a "Back to log in" link on top and the footer below.
 export default function AuthFormLayout({ children }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   return (
@@ -12,8 +15,9 @@ export default function AuthFormLayout({ children }) {
 
       <div className="rf-auth-form-area" style={formArea}>
         <div style={topRow}>
+          <LanguageSwitch />
           <button type="button" className="rf-link" onClick={() => navigate("/login")} style={topLink}>
-            ← Back to log in
+            {t("auth.backToLogIn")}
           </button>
         </div>
 
@@ -51,7 +55,9 @@ const topRow = {
   width: "100%",
   margin: "0 auto",
   display: "flex",
-  justifyContent: "flex-end"
+  justifyContent: "flex-end",
+  alignItems: "center",
+  gap: "16px"
 };
 
 const topLink = {

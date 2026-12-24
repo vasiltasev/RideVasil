@@ -15,10 +15,15 @@ import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
 import { LIMITS, carLabel, externalPassengersErrors, firstError, freeSeatsError, rideDetailsErrors } from "../utils/validation";
 import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDate, formatTime } from "../utils/dates";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 export default function DriverRides() {
+  const { t } = useTranslation();
 
   const [rides, setRides] = useState([]);
   const [rideRequests, setRideRequests] = useState({});
@@ -103,9 +108,9 @@ export default function DriverRides() {
       console.error(err);
 
       if (err.response?.status === 401)
-        setError("Session expired.");
+        setError(i18n.t("driverRides.sessionExpired"));
       else
-        setError("Failed to load rides.");
+        setError(i18n.t("driverRides.failedToLoadRides"));
 
     } finally {
       setLoading(false);
@@ -329,11 +334,11 @@ export default function DriverRides() {
       });
 
       setEditingRideData(prev => ({ ...prev, [ride.id]: undefined }));
-      notify(ride.id, "success", "Ride info saved.");
+      notify(ride.id, "success", i18n.t("driverRides.rideInfoSaved"));
       fetchRides();
 
     } catch (err) {
-      notify(ride.id, "error", err.response?.data?.message || "Failed to update ride");
+      notify(ride.id, "error", err.response?.data?.message || i18n.t("driverRides.failedToUpdateRide"));
     }
 
   };
@@ -343,7 +348,7 @@ export default function DriverRides() {
       await api.post("/RideRequests/accept", { rideRequestId });
       fetchRides();
     } catch (err) {
-      notify(rideId, "error", err.response?.data?.message || "Failed to accept request");
+      notify(rideId, "error", err.response?.data?.message || i18n.t("driverRides.failedToAcceptRequest"));
     }
   };
 
@@ -352,7 +357,7 @@ export default function DriverRides() {
       await api.post("/RideRequests/reject", { rideRequestId });
       fetchRideRequests(rideId);
     } catch (err) {
-      notify(rideId, "error", err.response?.data?.message || "Failed to reject request");
+      notify(rideId, "error", err.response?.data?.message || i18n.t("driverRides.failedToRejectRequest"));
     }
   };
 
@@ -361,7 +366,7 @@ export default function DriverRides() {
       await api.post(`/RideRequests/${rideRequestId}/driver-cancel`);
       fetchRides();
     } catch {
-      notify(rideId, "error", "Failed to remove passenger");
+      notify(rideId, "error", i18n.t("driverRides.failedToRemovePassenger"));
     }
   };
 
@@ -371,12 +376,12 @@ export default function DriverRides() {
 
       await api.post(`/Rides/${rideId}/activate`);
 
-      notify(rideId, "success", "Your ride is now visible in search.");
+      notify(rideId, "success", i18n.t("driverRides.yourRideIsNowVisible"));
       fetchRides();
 
     } catch (err) {
 
-      notify(rideId, "error", err.response?.data?.message || "Failed to activate ride");
+      notify(rideId, "error", err.response?.data?.message || i18n.t("driverRides.failedToActivateRide"));
 
     }
   };
@@ -391,7 +396,7 @@ export default function DriverRides() {
 
     } catch (err) {
 
-      notify(rideId, "error", err.response?.data?.message || "Failed to complete ride");
+      notify(rideId, "error", err.response?.data?.message || i18n.t("driverRides.failedToCompleteRide"));
 
     }
   };
@@ -406,7 +411,7 @@ export default function DriverRides() {
 
     } catch (err) {
 
-      notify(rideId, "error", err.response?.data?.message || "Failed to cancel ride");
+      notify(rideId, "error", err.response?.data?.message || i18n.t("driverRides.failedToCancelRide"));
 
     }
   };
@@ -423,7 +428,7 @@ export default function DriverRides() {
     const newSeats = Number(editingSeats[rideId]);
 
     // seats still free for new passengers; 0 = full
-    const seatsProblem = editingSeats[rideId] === undefined ? "Enter the number of free seats." : freeSeatsError(editingSeats[rideId]);
+    const seatsProblem = editingSeats[rideId] === undefined ? i18n.t("driverRides.enterTheNumberOfFree") : freeSeatsError(editingSeats[rideId]);
     if (seatsProblem) {
       notify(rideId, "error", seatsProblem);
       return;
@@ -435,12 +440,12 @@ export default function DriverRides() {
         availableSeats: newSeats
       });
 
-      notify(rideId, "success", "Seat count saved.");
+      notify(rideId, "success", i18n.t("driverRides.seatCountSaved"));
       fetchRides();
 
     } catch (err) {
 
-      notify(rideId, "error", err.response?.data?.message || "Failed to save seat count");
+      notify(rideId, "error", err.response?.data?.message || i18n.t("driverRides.failedToSaveSeatCount"));
 
     }
 
@@ -448,9 +453,9 @@ export default function DriverRides() {
 
   // confirmation dialog for the actions that can't be undone
   const DIALOGS = {
-    complete: { title: "Complete this ride?", description: "Mark the trip as finished so everyone can rate each other.", cancelLabel: "Not yet", confirmLabel: "Complete ride", variant: "dark", run: (c) => handleComplete(c.ride.id) },
-    cancel: { title: "Cancel this ride?", description: "The ride will be cancelled for everyone on it. This can't be undone.", cancelLabel: "Keep ride", confirmLabel: "Cancel ride", variant: "dark", run: (c) => handleCancel(c.ride.id) },
-    kick: { title: "Remove passenger?", description: "", cancelLabel: "Keep", confirmLabel: "Remove passenger", variant: "dark", run: (c) => handleKick(c.request.id, c.ride.id) }
+    complete: { title: t("driverRides.completeThisRide"), description: t("driverRides.markTheTripAsFinished"), cancelLabel: t("driverRides.notYet"), confirmLabel: t("driverRides.completeRide"), variant: "dark", run: (c) => handleComplete(c.ride.id) },
+    cancel: { title: t("driverRides.cancelThisRide"), description: t("driverRides.theRideWillBeCancelled"), cancelLabel: t("driverRides.keepRide"), confirmLabel: t("driverRides.cancelRide"), variant: "dark", run: (c) => handleCancel(c.ride.id) },
+    kick: { title: t("driverRides.removePassenger"), description: "", cancelLabel: t("driverRides.keep"), confirmLabel: t("driverRides.removePassenger2"), variant: "dark", run: (c) => handleKick(c.request.id, c.ride.id) }
   };
 
   const runConfirmed = async () => {
@@ -473,28 +478,28 @@ export default function DriverRides() {
 
         <div style={intro}>
           <div>
-            <div style={eyebrow}>DRIVER HUB / MY POSTED RIDES</div>
-            <h1 style={pageTitle}>You’re in the driver’s seat.</h1>
-            <p style={pageSubtitle}>Manage the details, make room for your passengers, and keep everyone connected.</p>
+            <div style={eyebrow}>{t("driverRides.driverHubMyPostedRidesLabel")}</div>
+            <h1 style={pageTitle}>{t("driverRides.youreInTheDriversSeat")}</h1>
+            <p style={pageSubtitle}>{t("driverRides.manageTheDetailsMakeRoom")}</p>
           </div>
           {!loading && visibleRides.length > 0 && (
             <StatusBadge tone="accent">
-              Managing {visibleRides.length} {visibleRides.length === 1 ? "ride" : "rides"}
+              {t("driverRides.managing", { count: visibleRides.length })}
             </StatusBadge>
           )}
         </div>
 
         {error && <div role="alert" style={errorBox}>{error}</div>}
 
-        {loading && <p style={mutedText}>Loading rides…</p>}
+        {loading && <p style={mutedText}>{t("common.loadingRides")}</p>}
 
         {!loading && !error && visibleRides.length === 0 && (
           <Card style={emptyState}>
             <div style={emptyIcon}><Plus size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-            <h2 style={cardTitle}>You haven’t posted any rides yet</h2>
-            <p style={emptyText}>Share your route and fill the empty seats in your car.</p>
+            <h2 style={cardTitle}>{t("driverRides.youHaventPostedAnyRides")}</h2>
+            <p style={emptyText}>{t("driverRides.shareYourRouteAndFill")}</p>
             <Button icon={Plus} onClick={() => navigate("/create-ride")}>
-              Create ride
+              {t("common.createRide")}
             </Button>
           </Card>
         )}
@@ -509,7 +514,7 @@ export default function DriverRides() {
           const externals = edit.externalPassengers ?? ride.externalPassengers ?? [];
 
           const members = [
-            { id: me?.id ?? "me", name: me ? `${me.name} ${me.lastName}` : "You", url: me?.profilePictureUrl },
+            { id: me?.id ?? "me", name: me ? `${me.name} ${me.lastName}` : t("common.you"), url: me?.profilePictureUrl },
             ...requests.filter(r => r.status === 1).map(r => ({
               id: r.passengerId,
               name: `${r.passengerName} ${r.passengerLastName}`,
@@ -533,16 +538,16 @@ export default function DriverRides() {
                 {/* POSTED RIDE */}
                 <Card>
                   <div style={cardTop}>
-                    <span style={eyebrow}>POSTED RIDE</span>
+                    <span style={eyebrow}>{t("driverRides.postedRideLabel")}</span>
                     {ride.status === 1
-                      ? <StatusBadge tone="success">Active · visible in search</StatusBadge>
-                      : <StatusBadge tone="accent">Not published</StatusBadge>}
+                      ? <StatusBadge tone="success">{t("driverRides.activeVisibleInSearch")}</StatusBadge>
+                      : <StatusBadge tone="accent">{t("driverRides.notPublished")}</StatusBadge>}
                   </div>
 
                   <div className="rf-route-row" style={routeRow}>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>FROM</div>
-                      <div className="rf-city" style={cityName}>{ride.fromCityName}</div>
+                      <div style={routeLabel}>{t("common.fromLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.fromCityName)}</div>
                     </div>
                     <div className="rf-route-line" style={routeLine}>
                       <span style={routeDot} />
@@ -550,23 +555,23 @@ export default function DriverRides() {
                       <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                     </div>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>TO</div>
-                      <div className="rf-city" style={cityName}>{ride.toCityName}</div>
+                      <div style={routeLabel}>{t("common.toLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.toCityName)}</div>
                     </div>
                   </div>
 
                   <div style={fact}>
-                    <div style={factLabel}>Departure</div>
+                    <div style={factLabel}>{t("common.departure")}</div>
                     <div style={factValue}>
-                      {departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {formatDate(departure)} · {formatTime(departure)}
                     </div>
                   </div>
 
                   {ride.status === 0 && (
                     <div style={publishBanner}>
                       <Megaphone size={18} strokeWidth={1.5} color="var(--rf-coral)" style={{ flexShrink: 0 }} />
-                      <span style={{ flex: 1 }}>This ride isn’t visible in search yet. Publish it so passengers can request a seat.</span>
-                      <Button onClick={() => handleActivate(ride.id)}>Publish ride</Button>
+                      <span style={{ flex: 1 }}>{t("driverRides.thisRideIsntVisibleIn")}</span>
+                      <Button onClick={() => handleActivate(ride.id)}>{t("driverRides.publishRide")}</Button>
                     </div>
                   )}
 
@@ -575,7 +580,7 @@ export default function DriverRides() {
                       <div style={divider} />
                       <div className="rf-field-row" style={{ ...row, alignItems: "flex-end" }}>
                         <TextField
-                          label="Free seats"
+                          label={t("driverRides.freeSeats")}
                           icon={Users}
                           type="number"
                           min="0"
@@ -585,13 +590,13 @@ export default function DriverRides() {
                           onChange={(e) => handleSeatChange(ride.id, e.target.value)}
                         />
                         <Button variant="secondary" onClick={() => handleSeatSave(ride.id)}>
-                          Save seat count
+                          {t("driverRides.saveSeatCount")}
                         </Button>
                       </div>
-                      <span style={mutedSmall}>Seats still free for new passengers (accepted passengers aren’t counted). Set 0 to stop new requests.</span>
+                      <span style={mutedSmall}>{t("driverRides.seatsStillFreeForNew")}</span>
                       {ride.waitlistCount > 0 && (
                         <span style={{ ...mutedSmall, color: "var(--rf-text-accent)", fontWeight: 700 }}>
-                          {ride.waitlistCount} {ride.waitlistCount === 1 ? "person is" : "people are"} on the waiting list. Adding a seat lets them know right away.
+                          {t("driverRides.waitlistCount", { count: ride.waitlistCount })}
                         </span>
                       )}
                     </>
@@ -600,10 +605,10 @@ export default function DriverRides() {
 
                 {/* REQUESTS & PASSENGERS */}
                 <Card>
-                  <h2 style={cardTitle}>Requests &amp; passengers</h2>
+                  <h2 style={cardTitle}>{t("driverRides.requestsPassengers")}</h2>
 
                   {requests.length === 0 ? (
-                    <p style={mutedText}>No requests yet. When passengers request a seat, you’ll see them here.</p>
+                    <p style={mutedText}>{t("driverRides.noRequestsYetWhenPassengers")}</p>
                   ) : (
                     requests.map((req, i) => (
                       <div key={req.id} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
@@ -614,29 +619,29 @@ export default function DriverRides() {
                             <Avatar size={40} name={`${req.passengerName} ${req.passengerLastName}`} src={photo(req.passengerProfilePictureUrl)} />
                             <div>
                               <div style={strong}>{req.passengerName} {req.passengerLastName}</div>
-                              <div style={subLine}>{req.status === 1 ? "Accepted passenger" : "Seat request"}</div>
+                              <div style={subLine}>{req.status === 1 ? t("driverRides.acceptedPassenger") : t("driverRides.seatRequest")}</div>
                             </div>
                           </div>
 
                           <div style={requestActions}>
                             {req.status === 0 && (
                               <>
-                                <Button variant="secondary" onClick={() => handleReject(req.id, ride.id)}>Reject</Button>
-                                <Button icon={Check} onClick={() => handleAccept(req.id, ride.id)}>Accept</Button>
+                                <Button variant="secondary" onClick={() => handleReject(req.id, ride.id)}>{t("driverRides.reject")}</Button>
+                                <Button icon={Check} onClick={() => handleAccept(req.id, ride.id)}>{t("driverRides.accept")}</Button>
                               </>
                             )}
 
                             {req.status === 1 && (
                               <>
-                                <StatusBadge tone="success">Accepted</StatusBadge>
+                                <StatusBadge tone="success">{t("driverRides.accepted")}</StatusBadge>
                                 <Button variant="danger" onClick={() => setConfirm({ type: "kick", ride, request: req })}>
-                                  Remove passenger
+                                  {t("driverRides.removePassenger2")}
                                 </Button>
                               </>
                             )}
 
-                            {req.status === 2 && <StatusBadge tone="danger">Rejected / removed</StatusBadge>}
-                            {req.status === 3 && <StatusBadge tone="neutral">Cancelled</StatusBadge>}
+                            {req.status === 2 && <StatusBadge tone="danger">{t("driverRides.rejectedRemoved")}</StatusBadge>}
+                            {req.status === 3 && <StatusBadge tone="neutral">{t("driverRides.cancelled")}</StatusBadge>}
                           </div>
                         </div>
                       </div>
@@ -646,35 +651,35 @@ export default function DriverRides() {
 
                 {/* VEHICLE & RIDE DETAILS */}
                 <Card>
-                  <h2 style={cardTitle}>Vehicle &amp; ride details</h2>
+                  <h2 style={cardTitle}>{t("driverRides.vehicleRideDetails")}</h2>
 
                   {cars.length > 0 && (
-                    <TextField as="select" label="Use a saved car" value="" onChange={(e) => applySavedCar(ride.id, e.target.value)}>
-                      <option value="">Choose a saved car…</option>
+                    <TextField as="select" label={t("driverRides.useASavedCar")} value="" onChange={(e) => applySavedCar(ride.id, e.target.value)}>
+                      <option value="">{t("driverRides.chooseASavedCar")}</option>
                       {cars.map(c => <option key={c.id} value={c.id}>{carLabel(c)}</option>)}
                     </TextField>
                   )}
 
                   <div className="rf-field-row" style={row}>
-                    <TextField label="Car make" maxLength={LIMITS.carTextMax} error={rideFieldErrors[ride.id]?.carMake} value={edit.carMake ?? ride.carMake ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carMake", e.target.value)} />
-                    <TextField label="Car model" maxLength={LIMITS.carTextMax} error={rideFieldErrors[ride.id]?.carModel} value={edit.carModel ?? ride.carModel ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carModel", e.target.value)} />
+                    <TextField label={t("common.carMake")} maxLength={LIMITS.carTextMax} error={rideFieldErrors[ride.id]?.carMake} value={edit.carMake ?? ride.carMake ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carMake", e.target.value)} />
+                    <TextField label={t("common.carModel")} maxLength={LIMITS.carTextMax} error={rideFieldErrors[ride.id]?.carModel} value={edit.carModel ?? ride.carModel ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carModel", e.target.value)} />
                   </div>
 
                   <div className="rf-field-row" style={row}>
-                    <TextField label="Car year" type="number" min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} step="1" error={rideFieldErrors[ride.id]?.carYear} value={edit.carYear ?? ride.carYear ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carYear", e.target.value)} />
-                    <TextField label="Car color" maxLength={LIMITS.carColorMax} error={rideFieldErrors[ride.id]?.carColor} value={edit.carColor ?? ride.carColor ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carColor", e.target.value)} />
+                    <TextField label={t("common.carYear")} type="number" min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} step="1" error={rideFieldErrors[ride.id]?.carYear} value={edit.carYear ?? ride.carYear ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carYear", e.target.value)} />
+                    <TextField label={t("common.carColor")} maxLength={LIMITS.carColorMax} error={rideFieldErrors[ride.id]?.carColor} value={edit.carColor ?? ride.carColor ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "carColor", e.target.value)} />
                   </div>
 
                   <div className="rf-field-row" style={row}>
-                    <TextField label="License plate" maxLength={LIMITS.plateMax} error={rideFieldErrors[ride.id]?.licensePlate} value={edit.licensePlate ?? ride.licensePlate ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "licensePlate", e.target.value)} />
-                    <TextField label="Price per seat" type="number" min="1" max={LIMITS.priceMax} step="1" error={rideFieldErrors[ride.id]?.pricePerSeat} value={edit.pricePerSeat ?? ride.pricePerSeat ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "pricePerSeat", e.target.value)} />
+                    <TextField label={t("common.licensePlate")} maxLength={LIMITS.plateMax} error={rideFieldErrors[ride.id]?.licensePlate} value={edit.licensePlate ?? ride.licensePlate ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "licensePlate", e.target.value)} />
+                    <TextField label={t("common.pricePerSeat")} type="number" min="1" max={LIMITS.priceMax} step="1" error={rideFieldErrors[ride.id]?.pricePerSeat} value={edit.pricePerSeat ?? ride.pricePerSeat ?? ""} onChange={(e) => handleRideFieldChange(ride.id, "pricePerSeat", e.target.value)} />
                   </div>
 
                   <label style={notesField}>
-                    <span style={fieldLabel}>Ride notes · optional</span>
+                    <span style={fieldLabel}>{t("driverRides.rideNotesOptional")}</span>
                     <textarea
                       className="rf-textarea"
-                      placeholder="Update meeting point or trip information…"
+                      placeholder={t("driverRides.updateMeetingPointOrTrip")}
                       value={edit.notes ?? ride.notes ?? ""}
                       onChange={(e) => handleRideFieldChange(ride.id, "notes", e.target.value)}
                       rows={3}
@@ -688,49 +693,49 @@ export default function DriverRides() {
                 {/* ADDITIONAL PASSENGERS */}
                 <Card>
                   <div style={cardTop}>
-                    <h2 style={cardTitle}>Additional passengers</h2>
-                    <span style={stepLabel}>WITHOUT ACCOUNTS</span>
+                    <h2 style={cardTitle}>{t("common.additionalPassengers")}</h2>
+                    <span style={stepLabel}>{t("driverRides.withoutAccountsLabel")}</span>
                   </div>
 
-                  <p style={helperText}>Manage the people you’re bringing with you.</p>
+                  <p style={helperText}>{t("driverRides.manageThePeopleYoureBringing")}</p>
 
                   {externals.map((p, i) => (
                     <div key={p.id} className="rf-field-row" style={{ ...row, alignItems: "flex-end" }}>
-                      <TextField label="First name" maxLength={LIMITS.nameMax} error={rideFieldErrors[ride.id]?.[`${i}.name`]} value={p.name} onChange={(e) => updateExternalPassenger(ride.id, p.id, "name", e.target.value)} />
-                      <TextField label="Last name" maxLength={LIMITS.nameMax} error={rideFieldErrors[ride.id]?.[`${i}.lastName`]} value={p.lastName} onChange={(e) => updateExternalPassenger(ride.id, p.id, "lastName", e.target.value)} />
+                      <TextField label={t("common.firstName")} maxLength={LIMITS.nameMax} error={rideFieldErrors[ride.id]?.[`${i}.name`]} value={p.name} onChange={(e) => updateExternalPassenger(ride.id, p.id, "name", e.target.value)} />
+                      <TextField label={t("common.lastName")} maxLength={LIMITS.nameMax} error={rideFieldErrors[ride.id]?.[`${i}.lastName`]} value={p.lastName} onChange={(e) => updateExternalPassenger(ride.id, p.id, "lastName", e.target.value)} />
                       <button type="button" className="rf-link" onClick={() => removeExternalPassenger(ride.id, p.id)} style={removeButton}>
-                        Remove
+                        {t("common.remove")}
                       </button>
                     </div>
                   ))}
 
                   <div style={actionRow}>
                     <Button variant="secondary" icon={Plus} disabled={externals.length >= LIMITS.externalPassengersMax} onClick={() => addExternalPassenger(ride.id)}>
-                      Add passenger
+                      {t("common.addPassenger")}
                     </Button>
                     <Button icon={Check} onClick={() => saveDriverUpdate(ride)}>
-                      Save ride info
+                      {t("driverRides.saveRideInfo")}
                     </Button>
                   </div>
-                  <span style={mutedSmall}>“Save ride info” saves the vehicle, price, notes and additional passengers.</span>
+                  <span style={mutedSmall}>{t("driverRides.saveRideInfoSavesThe")}</span>
                 </Card>
 
                 {/* CLOSE OUT */}
                 <Card>
-                  <h2 style={cardTitle}>Close out this journey</h2>
+                  <h2 style={cardTitle}>{t("driverRides.closeOutThisJourney")}</h2>
                   <p style={helperText}>
                     {ride.status === 1
-                      ? "Arrived safely? Complete your ride. If the trip can’t go ahead, cancel it and let your passengers know."
-                      : "Plans changed before publishing? You can cancel this ride."}
+                      ? t("driverRides.arrivedSafelyCompleteYourRide")
+                      : t("driverRides.plansChangedBeforePublishingYou")}
                   </p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
                     {ride.status === 1 && (
                       <Button variant="dark" icon={Flag} onClick={() => setConfirm({ type: "complete", ride })}>
-                        Complete ride
+                        {t("driverRides.completeRide")}
                       </Button>
                     )}
                     <Button variant="danger" onClick={() => setConfirm({ type: "cancel", ride })}>
-                      Cancel ride
+                      {t("driverRides.cancelRide")}
                     </Button>
                   </div>
                 </Card>
@@ -741,7 +746,7 @@ export default function DriverRides() {
 
               <div style={sideColumn}>
 
-                <RouteMap from={ride.fromCityName} to={ride.toCityName} />
+                <RouteMap from={cityLabel(ride.fromCityName)} to={cityLabel(ride.toCityName)} />
 
                 {ride.status === 1 ? (
                   <GroupChat
@@ -757,19 +762,19 @@ export default function DriverRides() {
                 ) : (
                   <div style={note}>
                     <Megaphone size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-                    <span>The group chat opens once your ride is published.</span>
+                    <span>{t("driverRides.theGroupChatOpensOnce")}</span>
                   </div>
                 )}
 
                 <div style={note}>
                   <Users size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-                  <span>Keep the group in the loop when you change your vehicle, available seats, or travel plans.</span>
+                  <span>{t("driverRides.keepTheGroupInThe")}</span>
                 </div>
 
                 <div style={hostCard}>
-                  <h2 style={cardTitle}>A thoughtful host goes a long way.</h2>
-                  <p style={helperText}>Confirm the meeting point. Introduce your passengers. Leave a little room for the unexpected.</p>
-                  <span style={hostSignature}>GOOD JOURNEYS START WITH YOU.</span>
+                  <h2 style={cardTitle}>{t("driverRides.aThoughtfulHostGoesA")}</h2>
+                  <p style={helperText}>{t("driverRides.confirmTheMeetingPointIntroduce")}</p>
+                  <span style={hostSignature}>{t("driverRides.goodJourneysStartWithYouLabel")}</span>
                 </div>
 
               </div>
@@ -784,10 +789,10 @@ export default function DriverRides() {
         open={dialog != null}
         title={dialog?.title}
         description={confirm?.type === "kick"
-          ? `${confirm.request.passengerName} will lose their seat on this ride.`
+          ? t("driverRides.kickText", { name: confirm.request.passengerName })
           : dialog?.description}
         cancelLabel={dialog?.cancelLabel}
-        confirmLabel={busy ? "Working…" : dialog?.confirmLabel}
+        confirmLabel={busy ? t("driverRides.working") : dialog?.confirmLabel}
         confirmVariant={dialog?.variant}
         busy={busy}
         onCancel={() => setConfirm(null)}

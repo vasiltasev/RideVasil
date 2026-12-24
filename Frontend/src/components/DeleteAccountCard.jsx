@@ -5,21 +5,23 @@ import api from "../api/axios";
 import { logout } from "../api/auth";
 import Button from "./ui/Button";
 import TextField from "./ui/TextField";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 // "Delete account" section at the bottom of Profile. Asks for the password, then closes the account
 // (same as when the admin deletes it) and goes to the login page.
 export default function DeleteAccountCard() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   return (
     <div style={card}>
-      <h2 style={title}>Delete account</h2>
+      <h2 style={title}>{t("deleteAccount.deleteAccount")}</h2>
       <p style={text}>
-        Your upcoming rides are cancelled and you leave rides you joined. Your name, email, phone and photo are removed.
-        Past rides, messages and reviews stay, shown as “Deleted user”. This can’t be undone.
+        {t("deleteAccount.yourUpcomingRidesAreCancelled")}
       </p>
       <Button variant="danger" icon={Trash2} onClick={() => setOpen(true)} style={{ alignSelf: "flex-start" }}>
-        Delete my account
+        {t("deleteAccount.deleteMyAccount")}
       </Button>
 
       {open && <DeleteAccountDialog onClose={() => setOpen(false)} />}
@@ -28,6 +30,7 @@ export default function DeleteAccountCard() {
 }
 
 function DeleteAccountDialog({ onClose }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,7 +56,7 @@ function DeleteAccountDialog({ onClose }) {
       logout();
       navigate("/login", { state: { accountDeleted: true } });
     } catch (err) {
-      setError(err.response?.data?.message || "Your account could not be deleted. Please try again.");
+      setError(err.response?.data?.message || i18n.t("deleteAccount.yourAccountCouldNotBe"));
       setBusy(false);
     }
   };
@@ -68,17 +71,17 @@ function DeleteAccountDialog({ onClose }) {
         onMouseDown={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
-        <h2 id="rf-delete-account-title" style={title}>Delete your account?</h2>
+        <h2 id="rf-delete-account-title" style={title}>{t("deleteAccount.deleteYourAccount")}</h2>
         <p style={text}>
-          This can’t be undone. Enter your password to confirm.
+          {t("deleteAccount.thisCantBeUndoneEnter")}
         </p>
 
         <TextField
-          label="Password"
+          label={t("common.password")}
           icon={Lock}
           type="password"
           autoComplete="current-password"
-          placeholder="Your current password"
+          placeholder={t("deleteAccount.yourCurrentPassword")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoFocus
@@ -87,9 +90,9 @@ function DeleteAccountDialog({ onClose }) {
         {error && <div role="alert" style={errorBox}>{error}</div>}
 
         <div style={actions}>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>{t("common.cancel")}</Button>
           <Button type="submit" variant="danger" icon={Trash2} disabled={!password || busy}>
-            {busy ? "Deleting…" : "Delete account"}
+            {busy ? t("common.deleting") : t("deleteAccount.deleteAccount")}
           </Button>
         </div>
       </form>

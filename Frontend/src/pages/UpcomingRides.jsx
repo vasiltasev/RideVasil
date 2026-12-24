@@ -13,10 +13,15 @@ import StatusBadge from "../components/ui/StatusBadge";
 import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
 import { markChatRead, useUnreadChats } from "../realtime/unreadChats";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDate, formatTime } from "../utils/dates";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function UpcomingRides() {
+  const { t } = useTranslation();
   const [rides, setRides] = useState([]);
   const [messages, setMessages] = useState({});
   const [texts, setTexts] = useState({});
@@ -137,7 +142,7 @@ function UpcomingRides() {
       setRides(prev => prev.filter(r => r.id !== rideId));
       setLeaveTarget(null);
     } catch (err) {
-      setLeaveErrors(prev => ({ ...prev, [rideId]: err.response?.data?.message || "Failed to leave ride" }));
+      setLeaveErrors(prev => ({ ...prev, [rideId]: err.response?.data?.message || i18n.t("common.failedToLeaveRide") }));
       setLeaveTarget(null);
     } finally {
       setLeaving(false);
@@ -154,26 +159,26 @@ function UpcomingRides() {
 
         <div style={intro}>
           <div>
-            <div style={eyebrow}>YOUR NEXT CHAPTER</div>
-            <h1 style={pageTitle}>Upcoming rides</h1>
-            <p style={pageSubtitle}>Your trip details, your fellow travelers, and the conversation — all in one place.</p>
+            <div style={eyebrow}>{t("upcomingRides.yourNextChapterLabel")}</div>
+            <h1 style={pageTitle}>{t("navbar.upcomingRides")}</h1>
+            <p style={pageSubtitle}>{t("upcomingRides.yourTripDetailsYourFellow")}</p>
           </div>
           {!loading && rides.length > 0 && (
             <StatusBadge tone="accent">
-              {rides.length} upcoming {rides.length === 1 ? "ride" : "rides"}
+              {t("upcomingRides.count", { count: rides.length })}
             </StatusBadge>
           )}
         </div>
 
-        {loading && <p style={mutedText}>Loading rides…</p>}
+        {loading && <p style={mutedText}>{t("common.loadingRides")}</p>}
 
         {!loading && rides.length === 0 && (
           <Card style={emptyState}>
             <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-            <h2 style={cardTitle}>No upcoming rides yet</h2>
-            <p style={emptyText}>Rides where your seat is confirmed will show up here.</p>
+            <h2 style={cardTitle}>{t("upcomingRides.noUpcomingRidesYet")}</h2>
+            <p style={emptyText}>{t("upcomingRides.ridesWhereYourSeatIs")}</p>
             <Button variant="secondary" icon={Search} onClick={() => navigate("/")}>
-              Find a ride
+              {t("common.findRide")}
             </Button>
           </Card>
         )}
@@ -195,14 +200,14 @@ function UpcomingRides() {
 
                 <Card>
                   <div style={cardTop}>
-                    <span style={eyebrow}>YOUR SHARED JOURNEY</span>
-                    <StatusBadge tone="success">Upcoming</StatusBadge>
+                    <span style={eyebrow}>{t("upcomingRides.yourSharedJourneyLabel")}</span>
+                    <StatusBadge tone="success">{t("upcomingRides.upcoming")}</StatusBadge>
                   </div>
 
                   <div className="rf-route-row" style={routeRow}>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>FROM</div>
-                      <div className="rf-city" style={cityName}>{ride.fromCityName}</div>
+                      <div style={routeLabel}>{t("common.fromLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.fromCityName)}</div>
                     </div>
                     <div className="rf-route-line" style={routeLine}>
                       <span style={routeDot} />
@@ -210,24 +215,24 @@ function UpcomingRides() {
                       <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                     </div>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>TO</div>
-                      <div className="rf-city" style={cityName}>{ride.toCityName}</div>
+                      <div style={routeLabel}>{t("common.toLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.toCityName)}</div>
                     </div>
                   </div>
 
                   <div className="rf-ride-facts" style={facts}>
                     <div style={fact}>
-                      <div style={factLabel}>Departure</div>
+                      <div style={factLabel}>{t("common.departure")}</div>
                       <div style={factValue}>
-                        {departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {formatDate(departure)} · {formatTime(departure)}
                       </div>
                     </div>
                     <div style={fact}>
-                      <div style={factLabel}>Price per seat</div>
+                      <div style={factLabel}>{t("common.pricePerSeat")}</div>
                       <div style={factValue}>{ride.pricePerSeat}</div>
                     </div>
                     <div style={fact}>
-                      <div style={factLabel}>Seats available</div>
+                      <div style={factLabel}>{t("upcomingRides.seatsAvailable")}</div>
                       <div style={factValue}>{ride.availableSeats}</div>
                     </div>
                   </div>
@@ -240,10 +245,10 @@ function UpcomingRides() {
                       <div>
                         <div style={strong}>{ride.driverName} {ride.driverLastName}</div>
                         <div style={subLine}>
-                          Your driver ·{" "}
+                          {t("upcomingRides.yourDriver")} ·{" "}
                           {ride.driverRating > 0
                             ? <><Star size={11} strokeWidth={1.5} fill="currentColor" /> {ride.driverRating.toFixed(1)}</>
-                            : "No ratings yet"}
+                            : t("common.noRatingsYet")}
                         </div>
                       </div>
                     </div>
@@ -252,14 +257,14 @@ function UpcomingRides() {
                         {[`${ride.carMake ?? ""} ${ride.carModel ?? ""}`.trim(), ride.carYear].filter(Boolean).join(" · ")}
                       </div>
                       <div style={subLine}>
-                        {[ride.carColor && `Color: ${ride.carColor}`, ride.licensePlate && `Plate: ${ride.licensePlate}`].filter(Boolean).join(" · ")}
+                        {[ride.carColor && t("upcomingRides.color", { color: ride.carColor }), ride.licensePlate && t("upcomingRides.plate", { plate: ride.licensePlate })].filter(Boolean).join(" · ")}
                       </div>
                     </div>
                   </div>
                 </Card>
 
                 <Card>
-                  <h2 style={cardTitle}>Who’s coming along</h2>
+                  <h2 style={cardTitle}>{t("upcomingRides.whosComingAlong")}</h2>
 
                   {(ride.passengers?.length > 0 || ride.externalPassengers?.length > 0) ? (
                     <div className="rf-ride-facts" style={{ ...facts, alignItems: "flex-start" }}>
@@ -270,7 +275,7 @@ function UpcomingRides() {
                               <Avatar size={40} name={`${p.name} ${p.lastName}`} src={photo(p.profilePictureUrl)} />
                               <div>
                                 <div style={strong}>{p.name} {p.lastName}</div>
-                                <div style={subLine}>{me && p.id === me.id ? "You" : "Passenger"}</div>
+                                <div style={subLine}>{me && p.id === me.id ? t("common.you") : t("upcomingRides.passenger")}</div>
                               </div>
                             </div>
                           ))}
@@ -279,7 +284,7 @@ function UpcomingRides() {
 
                       {ride.externalPassengers?.length > 0 && (
                         <div style={fact}>
-                          <div style={factLabel}>Passengers without accounts</div>
+                          <div style={factLabel}>{t("common.passengersWithoutAccounts")}</div>
                           <div style={factValue}>
                             {ride.externalPassengers.map(p => `${p.name} ${p.lastName}`).join(" · ")}
                           </div>
@@ -287,15 +292,15 @@ function UpcomingRides() {
                       )}
                     </div>
                   ) : (
-                    <p style={mutedText}>No other passengers yet.</p>
+                    <p style={mutedText}>{t("upcomingRides.noOtherPassengersYet")}</p>
                   )}
 
                   <div style={divider} />
 
                   <div style={leaveRow}>
-                    <span style={mutedSmall}>Plans changed? Let your driver know in the chat.</span>
+                    <span style={mutedSmall}>{t("upcomingRides.plansChangedLetYourDriver")}</span>
                     <Button variant="danger" onClick={() => setLeaveTarget(ride)}>
-                      Leave ride
+                      {t("common.leaveRide")}
                     </Button>
                   </div>
 
@@ -304,7 +309,7 @@ function UpcomingRides() {
 
                 <div style={note}>
                   <MapPin size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-                  <span>Before you leave: confirm the meeting point and keep your driver updated if you’re running late.</span>
+                  <span>{t("upcomingRides.beforeYouLeaveConfirmThe")}</span>
                 </div>
 
               </div>
@@ -313,7 +318,7 @@ function UpcomingRides() {
 
               <div style={sideColumn}>
 
-                <RouteMap from={ride.fromCityName} to={ride.toCityName} />
+                <RouteMap from={cityLabel(ride.fromCityName)} to={cityLabel(ride.toCityName)} />
 
                 <GroupChat
                   members={members}
@@ -336,10 +341,10 @@ function UpcomingRides() {
 
       <ConfirmDialog
         open={leaveTarget != null}
-        title="Leave this ride?"
-        description="Your seat will be given up, and you won't be able to request this ride again."
-        cancelLabel="Stay"
-        confirmLabel={leaving ? "Leaving…" : "Leave ride"}
+        title={t("upcomingRides.leaveThisRide")}
+        description={t("upcomingRides.yourSeatWillBeGiven")}
+        cancelLabel={t("upcomingRides.stay")}
+        confirmLabel={leaving ? t("upcomingRides.leaving") : t("common.leaveRide")}
         confirmVariant="dark"
         busy={leaving}
         onCancel={() => setLeaveTarget(null)}

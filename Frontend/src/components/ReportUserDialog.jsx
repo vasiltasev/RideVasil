@@ -3,12 +3,15 @@ import { Flag, ShieldCheck } from "lucide-react";
 import api from "../api/axios";
 import Button from "./ui/Button";
 import { OTHER_REASON, REPORT_REASONS } from "../content/reportReasons";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 const MAX_COMMENT = 500;
 
 // "Report <name>" form shown on a user's profile. Render it only while open (the parent mounts it),
 // so the form starts empty every time. The reported user is never told who reported them.
 export default function ReportUserDialog({ userId, userName, onClose }) {
+  const { t } = useTranslation();
   const [reason, setReason] = useState(null);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +40,7 @@ export default function ReportUserDialog({ userId, userName, onClose }) {
       await api.post("/reports", { reportedUserId: userId, reason, comment: comment.trim() || null });
       setSent(true);
     } catch (err) {
-      setError(err.response?.data?.message || "The report could not be sent. Please try again.");
+      setError(err.response?.data?.message || i18n.t("reportUser.theReportCouldNotBe"));
     } finally {
       setBusy(false);
     }
@@ -55,22 +58,21 @@ export default function ReportUserDialog({ userId, userName, onClose }) {
         {sent ? (
           <>
             <div style={doneIcon}><ShieldCheck size={26} strokeWidth={1.75} color="var(--rf-text-success)" /></div>
-            <h2 id="rf-report-title" style={title}>Thanks, we got your report</h2>
+            <h2 id="rf-report-title" style={title}>{t("reportUser.thanksWeGotYourReport")}</h2>
             <p style={text}>
-              Our team will review it. {userName} won’t be told who reported them.
-              If you feel unsafe right now, call 112 (emergency) or 192 (police).
+              {t("reportUser.sentText", { name: userName })}
             </p>
             <div style={actions}>
-              <Button onClick={onClose} autoFocus>Close</Button>
+              <Button onClick={onClose} autoFocus>{t("reportUser.close")}</Button>
             </div>
           </>
         ) : (
           <form onSubmit={submit} style={{ display: "contents" }}>
-            <h2 id="rf-report-title" style={title}>Report {userName}</h2>
-            <p style={text}>Reports go to the Ride Fixer team only. {userName} won’t see who reported them.</p>
+            <h2 id="rf-report-title" style={title}>{t("common.reportUser", { name: userName })}</h2>
+            <p style={text}>{t("reportUser.intro", { name: userName })}</p>
 
             <fieldset style={fieldset}>
-              <legend style={legend}>What happened?</legend>
+              <legend style={legend}>{t("reportUser.whatHappened")}</legend>
               {REPORT_REASONS.map(r => {
                 const checked = reason === r.value;
                 return (
@@ -84,8 +86,8 @@ export default function ReportUserDialog({ userId, userName, onClose }) {
                       style={radio}
                     />
                     <span>
-                      <span style={optionLabel}>{r.label}</span>
-                      <span style={optionHint}>{r.hint}</span>
+                      <span style={optionLabel}>{t(`reportReasons.${r.key}.label`)}</span>
+                      <span style={optionHint}>{t(`reportReasons.${r.key}.hint`)}</span>
                     </span>
                   </label>
                 );
@@ -93,12 +95,12 @@ export default function ReportUserDialog({ userId, userName, onClose }) {
             </fieldset>
 
             <label style={commentLabel}>
-              <span>Details {needsComment ? "(required)" : "(optional)"}</span>
+              <span>{needsComment ? t("reportUser.detailsRequired") : t("reportUser.detailsOptional")}</span>
               <textarea
                 style={textarea}
                 maxLength={MAX_COMMENT}
                 value={comment}
-                placeholder="When and on which ride did it happen?"
+                placeholder={t("reportUser.whenAndOnWhichRide")}
                 onChange={(e) => setComment(e.target.value)}
               />
               <span style={counter}>{comment.length}/{MAX_COMMENT}</span>
@@ -107,9 +109,9 @@ export default function ReportUserDialog({ userId, userName, onClose }) {
             {error && <div role="alert" style={errorBox}>{error}</div>}
 
             <div style={actions}>
-              <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+              <Button variant="secondary" onClick={onClose} disabled={busy}>{t("common.cancel")}</Button>
               <Button type="submit" variant="danger" icon={Flag} disabled={!canSend}>
-                {busy ? "Sending…" : "Send report"}
+                {busy ? t("common.sending") : t("reportUser.sendReport")}
               </Button>
             </div>
           </form>

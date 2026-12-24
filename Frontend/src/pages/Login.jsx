@@ -3,11 +3,16 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Mail } from "lucide-react";
 import api from "../api/axios";
 import AuthWelcomePanel from "../components/AuthWelcomePanel";
+import LanguageSwitch from "../components/LanguageSwitch";
+import MadeBy from "../components/MadeBy";
 import DemoAccess from "../components/DemoAccess";
 import Button from "../components/ui/Button";
 import TextField from "../components/ui/TextField";
+import { Trans, useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 function Login() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const justRegistered = location.state?.registered === true;
@@ -47,13 +52,13 @@ function Login() {
       openApp(response.data);
     } catch (err) {
       if (err.response?.status === 401) {
-        setError("Invalid email or password.");
+        setError(i18n.t("login.invalidEmailOrPassword"));
       } else if (err.response?.status === 403) {
-        setError(err.response.data?.message || "This account has been suspended.");
+        setError(err.response.data?.message || i18n.t("login.thisAccountHasBeenSuspended"));
       } else if (err.response?.status === 429) {
-        setError(err.response.data?.message || "Too many login attempts. Please wait a minute and try again.");
+        setError(err.response.data?.message || i18n.t("login.tooManyLoginAttemptsPlease"));
       } else {
-        setError("Login failed. Please try again.");
+        setError(i18n.t("login.loginFailedPleaseTryAgain"));
       }
     }
   };
@@ -61,20 +66,22 @@ function Login() {
   return (
     <div className="rf-auth-page" style={pageContainer}>
 
+      <MadeBy style={credit} />
       <AuthWelcomePanel />
 
       {/* SIGN IN AREA */}
       <div className="rf-auth-form-area" style={formArea}>
 
         <div style={registerPrompt}>
-          <span>New to Ride Fixer?</span>
+          <LanguageSwitch />
+          <span className="rf-hide-small" style={{ marginLeft: "10px" }}>{t("login.newToRideFixer")}</span>
           <button
             type="button"
             className="rf-link"
             onClick={() => navigate("/register")}
             style={{ ...linkButton, color: "#A0522D" }}
           >
-            Create an account ↗
+            {t("login.createAnAccount")}
           </button>
         </div>
 
@@ -82,34 +89,34 @@ function Login() {
 
           {accountDeleted && (
             <div role="status" style={successBox}>
-              Your account was deleted. Thanks for riding with Ride Fixer.
+              {t("login.yourAccountWasDeletedThanks")}
             </div>
           )}
 
           {justRegistered && (
             <div role="status" style={successBox}>
-              Account created. We sent a confirmation link to {registeredEmail || "your email"}: open it to start creating rides and requesting seats. You can log in now.
+              {t("login.registered", { email: registeredEmail || t("login.yourEmail") })}
             </div>
           )}
 
           {passwordReset && (
             <div role="status" style={successBox}>
-              Your password was changed. Log in with your new password.
+              {t("login.yourPasswordWasChangedLog")}
             </div>
           )}
 
           <DemoAccess onLogin={openApp} />
 
           <div>
-            <div style={overline}>WELCOME BACK</div>
-            <h1 style={formTitle}>Let’s get you going.</h1>
-            <p style={formSubtitle}>Log in to find a ride or share your next journey.</p>
+            <div style={overline}>{t("login.welcomeBackLabel")}</div>
+            <h1 style={formTitle}>{t("login.letsGetYouGoing")}</h1>
+            <p style={formSubtitle}>{t("login.logInToFindA")}</p>
           </div>
 
           <div style={fields}>
 
             <TextField
-              label="Email address"
+              label={t("common.emailAddress")}
               icon={Mail}
               type="email"
               name="email"
@@ -120,10 +127,10 @@ function Login() {
             />
 
             <TextField
-              label="Password"
+              label={t("common.password")}
               type={showPassword ? "text" : "password"}
               name="password"
-              placeholder="Enter your password"
+              placeholder={t("login.enterYourPassword")}
               value={form.password}
               onChange={handleChange}
               required
@@ -132,7 +139,7 @@ function Login() {
                   type="button"
                   className="rf-icon-button"
                   onClick={() => setShowPassword(s => !s)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
                   style={iconButton}
                 >
                   {showPassword
@@ -146,21 +153,24 @@ function Login() {
 
           <div style={forgotRow}>
             <button type="button" className="rf-link" onClick={() => navigate("/forgot-password")} style={{ ...linkButton, color: "#A0522D" }}>
-              Forgot password?
+              {t("login.forgotPassword")}
             </button>
           </div>
 
           <Button type="submit" icon={ArrowRight} fullWidth style={{ marginTop: "26px" }}>
-            Log in
+            {t("common.logIn")}
           </Button>
 
           {error && <div role="alert" style={errorBox}>{error}</div>}
 
           <p style={terms}>
-            By continuing, you agree to our{" "}
-            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/terms")}>Terms of service</button>
-            {" "}and{" "}
-            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/privacy")}>Privacy policy</button>.
+            <Trans
+              i18nKey="login.terms"
+              components={{
+                terms: <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/terms")} />,
+                privacy: <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/privacy")} />
+              }}
+            />
           </p>
 
         </form>
@@ -184,7 +194,16 @@ const pageContainer = {
   padding: "24px",
   background: "#F5F5DC",
   color: "#32251F",
-  fontFamily: "'Lato', system-ui, sans-serif"
+  fontFamily: "var(--rf-font)",
+  position: "relative"
+};
+
+
+const credit = {
+  position: "absolute",
+  top: "5px",
+  left: "28px",
+  padding: 0
 };
 
 

@@ -14,9 +14,12 @@ import BlockedUsersCard from "../components/BlockedUsersCard";
 import MyCarsCard from "../components/MyCarsCard";
 import DeleteAccountCard from "../components/DeleteAccountCard";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 
 export default function UserProfile() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const fileInput = useRef(null);
 
@@ -58,9 +61,9 @@ export default function UserProfile() {
     setPasswordMessage(null);
 
     const problem = !passwordForm.currentPassword
-      ? "Enter your current password"
-      : passwordError(passwordForm.newPassword, "New password") ||
-        (passwordForm.newPassword === passwordForm.currentPassword ? "The new password must be different from the current one" : "");
+      ? i18n.t("userProfile.enterYourCurrentPassword")
+      : passwordError(passwordForm.newPassword, i18n.t("common.newPassword")) ||
+        (passwordForm.newPassword === passwordForm.currentPassword ? i18n.t("userProfile.theNewPasswordMustBe") : "");
     if (problem) {
       setPasswordMessage({ type: "error", text: problem });
       return;
@@ -70,13 +73,13 @@ export default function UserProfile() {
 
     try {
       await api.put("/users/change-password", passwordForm);
-      setPasswordMessage({ type: "success", text: "Password changed successfully." });
+      setPasswordMessage({ type: "success", text: i18n.t("userProfile.passwordChangedSuccessfully") });
       setPasswordForm({
         currentPassword: "",
         newPassword: ""
       });
     } catch (err) {
-      setPasswordMessage({ type: "error", text: err.response?.data?.message || "Password change failed" });
+      setPasswordMessage({ type: "error", text: err.response?.data?.message || i18n.t("userProfile.passwordChangeFailed") });
     } finally {
       setSavingPassword(false);
     }
@@ -97,12 +100,12 @@ export default function UserProfile() {
       await api.post("/users/upload-profile-picture", formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
-      setPhotoMessage({ type: "success", text: "Profile picture updated." });
+      setPhotoMessage({ type: "success", text: i18n.t("userProfile.profilePictureUpdated") });
       setRefreshKey(k => k + 1);
       window.dispatchEvent(new Event("rf-profile-updated"));
     } catch (err) {
       console.error(err);
-      setPhotoMessage({ type: "error", text: err.response?.data?.message || "Failed to upload the picture." });
+      setPhotoMessage({ type: "error", text: err.response?.data?.message || i18n.t("userProfile.failedToUploadThePicture") });
     } finally {
       setUploading(false);
     }
@@ -125,12 +128,12 @@ export default function UserProfile() {
         {/* PAGE INTRODUCTION */}
 
         <div>
-          <div style={eyebrow}>YOUR ACCOUNT</div>
-          <h1 style={pageTitle}>Your profile</h1>
-          <p style={pageSubtitle}>Your details, your rating, and your account settings — all in one place.</p>
+          <div style={eyebrow}>{t("userProfile.yourAccountLabel")}</div>
+          <h1 style={pageTitle}>{t("userProfile.yourProfile")}</h1>
+          <p style={pageSubtitle}>{t("userProfile.yourDetailsYourRatingAnd")}</p>
         </div>
 
-        {!user && <p style={mutedText}>Loading profile…</p>}
+        {!user && <p style={mutedText}>{t("userProfile.loadingProfile")}</p>}
 
         {user && (
           <div className="rf-search-layout" style={layout}>
@@ -150,7 +153,7 @@ export default function UserProfile() {
                   <div style={memberDetails}>
                     <h2 style={nameTitle}>{fullName}</h2>
                     <div style={mutedText}>
-                      {[user.gender, user.age ? `${user.age} years` : null].filter(Boolean).join(" · ") || "Ride Fixer member"}
+                      {[user.gender && t(`common.gender.${user.gender.toLowerCase()}`), user.age ? t("common.years", { count: user.age }) : null].filter(Boolean).join(" · ") || t("userProfile.rideFixerMember")}
                     </div>
 
                     <div style={photoActions}>
@@ -162,9 +165,9 @@ export default function UserProfile() {
                         style={{ display: "none" }}
                       />
                       <Button variant="secondary" icon={Camera} disabled={uploading} onClick={() => fileInput.current.click()}>
-                        {uploading ? "Uploading…" : "Change photo"}
+                        {uploading ? t("userProfile.uploading") : t("userProfile.changePhoto")}
                       </Button>
-                      <span style={mutedSmall}>JPG, PNG or WEBP, up to 5 MB. Shown on your rides and reviews.</span>
+                      <span style={mutedSmall}>{t("userProfile.jpgPngOrWebpUp")}</span>
                     </div>
                   </div>
                 </div>
@@ -178,27 +181,27 @@ export default function UserProfile() {
                 <div style={divider} />
 
                 <div className="rf-ride-facts" style={infoRow}>
-                  <InfoItem icon={Mail} label="Email" value={user.email} />
-                  <InfoItem icon={Phone} label="Phone" value={user.phone || "—"} />
+                  <InfoItem icon={Mail} label={t("userProfile.email")} value={user.email} />
+                  <InfoItem icon={Phone} label={t("userProfile.phone")} value={user.phone || "—"} />
                 </div>
 
                 <div className="rf-ride-facts" style={infoRow}>
                   <div style={statTile}>
                     <span style={statValue}>{user.driverCompletedRides ?? 0}</span>
-                    <span style={mutedSmall}>rides as driver</span>
+                    <span style={mutedSmall}>{t("common.ridesAsDriver")}</span>
                   </div>
                   <div style={statTile}>
                     <span style={statValue}>{user.passengerCompletedRides ?? 0}</span>
-                    <span style={mutedSmall}>rides as passenger</span>
+                    <span style={mutedSmall}>{t("common.ridesAsPassenger")}</span>
                   </div>
                 </div>
               </Card>
 
               <Card>
                 <div style={cardTop}>
-                  <h2 style={cardTitle}>Your rating</h2>
+                  <h2 style={cardTitle}>{t("userProfile.yourRating")}</h2>
                   <button type="button" className="rf-link" onClick={() => navigate(`/users/${user.id}/reviews`)} style={linkButton}>
-                    See all reviews <ChevronRight size={16} strokeWidth={1.5} />
+                    {t("userProfile.seeAllReviews")} <ChevronRight size={16} strokeWidth={1.5} />
                   </button>
                 </div>
 
@@ -208,17 +211,17 @@ export default function UserProfile() {
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                       <StarRating value={user.averageRating} size={22} />
                       <span style={mutedText}>
-                        Based on {user.totalRatings} {user.totalRatings === 1 ? "rating" : "ratings"}
+                        {t("common.basedOn", { count: user.totalRatings })}
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <p style={mutedText}>No ratings yet. Ratings appear after your completed rides.</p>
+                  <p style={mutedText}>{t("userProfile.noRatingsYetRatingsAppear")}</p>
                 )}
 
                 <div style={note}>
                   <Star size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-                  <span>Your rating is the average of every rating you have received on Ride Fixer, from your rides as a driver and as a passenger.</span>
+                  <span>{t("userProfile.yourRatingIsTheAverage")}</span>
                 </div>
               </Card>
 
@@ -232,28 +235,28 @@ export default function UserProfile() {
 
               <Card style={{ gap: "20px" }}>
                 <div>
-                  <h2 style={cardTitle}>Change password</h2>
-                  <p style={helperText}>Enter your current password, then choose a new one.</p>
+                  <h2 style={cardTitle}>{t("userProfile.changePassword")}</h2>
+                  <p style={helperText}>{t("userProfile.enterYourCurrentPasswordThen")}</p>
                 </div>
 
                 <form onSubmit={handleChangePassword} style={passwordForm_} noValidate>
                   <TextField
-                    label="Current password"
+                    label={t("userProfile.currentPassword")}
                     icon={Lock}
                     type="password"
                     name="currentPassword"
-                    placeholder="Enter current password"
+                    placeholder={t("userProfile.enterCurrentPassword")}
                     value={passwordForm.currentPassword}
                     onChange={handlePasswordChange}
                     required
                   />
                   <TextField
-                    label="New password"
+                    label={t("common.newPassword")}
                     icon={Lock}
                     type="password"
                     name="newPassword"
                     maxLength={LIMITS.passwordMax}
-                    placeholder="8+ characters, a letter and a number"
+                    placeholder={t("common.8PlusCharactersALetter")}
                     value={passwordForm.newPassword}
                     onChange={handlePasswordChange}
                     required
@@ -266,7 +269,7 @@ export default function UserProfile() {
                   )}
 
                   <Button type="submit" icon={Check} fullWidth disabled={savingPassword}>
-                    {savingPassword ? "Updating…" : "Update password"}
+                    {savingPassword ? t("userProfile.updating") : t("userProfile.updatePassword")}
                   </Button>
                 </form>
               </Card>
@@ -274,16 +277,16 @@ export default function UserProfile() {
               <BlockedUsersCard />
 
               <div style={logoutCard}>
-                <h2 style={cardTitle}>Leaving for now?</h2>
-                <p style={helperText}>You can log back in any time with your email and password.</p>
+                <h2 style={cardTitle}>{t("userProfile.leavingForNow")}</h2>
+                <p style={helperText}>{t("userProfile.youCanLogBackIn")}</p>
                 <Button variant="dark" icon={LogOut} onClick={handleLogout} style={{ alignSelf: "flex-start" }}>
-                  Log out
+                  {t("common.logOut")}
                 </Button>
               </div>
 
               <div style={note}>
                 <ShieldCheck size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-                <span>Keep your photo and phone number up to date so your fellow travelers can recognize and reach you.</span>
+                <span>{t("userProfile.keepYourPhotoAndPhone")}</span>
               </div>
 
               <DeleteAccountCard />

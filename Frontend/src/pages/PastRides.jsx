@@ -9,10 +9,14 @@ import Card from "../components/ui/Card";
 import RouteMap from "../components/ui/RouteMap";
 import StatusBadge from "../components/ui/StatusBadge";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import { cityLabel } from "../utils/cities";
+import { formatDate, formatTime } from "../utils/dates";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function PastRides() {
+  const { t } = useTranslation();
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [me, setMe] = useState(null);
@@ -56,12 +60,12 @@ function PastRides() {
 
         <div style={intro}>
           <div>
-            <div style={eyebrow}>YOUR TRAVEL JOURNAL</div>
-            <h1 style={pageTitle}>Past rides</h1>
-            <p style={pageSubtitle}>The places you’ve been, and the people who got you there.</p>
+            <div style={eyebrow}>{t("pastRides.yourTravelJournalLabel")}</div>
+            <h1 style={pageTitle}>{t("navbar.pastRides")}</h1>
+            <p style={pageSubtitle}>{t("pastRides.thePlacesYouveBeenAnd")}</p>
           </div>
           <Button variant="secondary" icon={Star} onClick={() => navigate("/rate-rides")}>
-            Rate a ride
+            {t("pastRides.rateARide")}
           </Button>
         </div>
 
@@ -71,23 +75,23 @@ function PastRides() {
 
           <div style={mainColumn}>
 
-            {loading && <p style={mutedText}>Loading past rides…</p>}
+            {loading && <p style={mutedText}>{t("pastRides.loadingPastRides")}</p>}
 
             {!loading && rides.length === 0 && (
               <Card style={emptyState}>
                 <div style={emptyIcon}><Bookmark size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-                <h2 style={cardTitle}>No past rides yet</h2>
-                <p style={emptyText}>Rides you complete will show up here.</p>
+                <h2 style={cardTitle}>{t("pastRides.noPastRidesYet")}</h2>
+                <p style={emptyText}>{t("pastRides.ridesYouCompleteWillShow")}</p>
                 <Button variant="secondary" icon={Search} onClick={() => navigate("/")}>
-                  Find a ride
+                  {t("common.findRide")}
                 </Button>
               </Card>
             )}
 
             {!loading && rides.length > 0 && (
               <div style={listHeader}>
-                <span style={listCount}>{rides.length} past {rides.length === 1 ? "ride" : "rides"}</span>
-                <StatusBadge tone="accent">All past journeys</StatusBadge>
+                <span style={listCount}>{t("pastRides.count", { count: rides.length })}</span>
+                <StatusBadge tone="accent">{t("pastRides.allPastJourneys")}</StatusBadge>
               </div>
             )}
 
@@ -101,17 +105,17 @@ function PastRides() {
 
                   <div style={cardTop}>
                     <span style={mutedSmall}>
-                      Departure · {departure.toLocaleDateString()}, {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {t("common.departure")} · {formatDate(departure)}, {formatTime(departure)}
                     </span>
                     {youDrove
-                      ? <StatusBadge tone="accent">You drove</StatusBadge>
-                      : <StatusBadge tone="neutral">Past ride</StatusBadge>}
+                      ? <StatusBadge tone="accent">{t("pastRides.youDrove")}</StatusBadge>
+                      : <StatusBadge tone="neutral">{t("pastRides.pastRide")}</StatusBadge>}
                   </div>
 
                   <div className="rf-route-row" style={routeRow}>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>FROM</div>
-                      <div className="rf-city" style={cityName}>{ride.fromCityName}</div>
+                      <div style={routeLabel}>{t("common.fromLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.fromCityName)}</div>
                     </div>
                     <div className="rf-route-line" style={routeLine}>
                       <span style={routeDot} />
@@ -119,8 +123,8 @@ function PastRides() {
                       <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                     </div>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>TO</div>
-                      <div className="rf-city" style={cityName}>{ride.toCityName}</div>
+                      <div style={routeLabel}>{t("common.toLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.toCityName)}</div>
                     </div>
                   </div>
 
@@ -128,13 +132,13 @@ function PastRides() {
                     <div style={person} onClick={() => navigate(`/users/${ride.driverId}/reviews`)}>
                       <Avatar size={40} name={`${ride.driverName} ${ride.driverLastName}`} src={photo(ride.driverProfilePictureUrl)} />
                       <div>
-                        <div style={strong}>{youDrove ? "You" : `${ride.driverName} ${ride.driverLastName}`}</div>
-                        <div style={subLine}>Driver</div>
+                        <div style={strong}>{youDrove ? t("common.you") : `${ride.driverName} ${ride.driverLastName}`}</div>
+                        <div style={subLine}>{t("common.driver")}</div>
                       </div>
                     </div>
                     <div style={priceBlock}>
                       <div style={price}>{ride.pricePerSeat}</div>
-                      <div style={mutedSmall}>price per seat</div>
+                      <div style={mutedSmall}>{t("common.pricePerSeat2")}</div>
                     </div>
                   </div>
 
@@ -142,44 +146,44 @@ function PastRides() {
 
                   <div className="rf-ride-facts" style={facts}>
                     <div style={fact}>
-                      <div style={factLabel}>Car</div>
+                      <div style={factLabel}>{t("common.car")}</div>
                       <div style={factValue}>
                         {[`${ride.carMake ?? ""} ${ride.carModel ?? ""}`.trim(), ride.carYear, ride.carColor].filter(Boolean).join(" · ")}
                       </div>
                     </div>
                     <div style={fact}>
-                      <div style={factLabel}>License plate</div>
+                      <div style={factLabel}>{t("common.licensePlate")}</div>
                       <div style={factValue}>{ride.licensePlate || "—"}</div>
                     </div>
                   </div>
 
                   {ride.notes?.trim() && (
                     <div style={notesBox}>
-                      <div style={factLabel}>Notes from the driver</div>
+                      <div style={factLabel}>{t("common.notesFromTheDriver")}</div>
                       <div style={notesText}>{ride.notes}</div>
                     </div>
                   )}
 
                   <div className="rf-ride-facts" style={{ ...facts, alignItems: "flex-start" }}>
                     <div style={fact}>
-                      <div style={factLabel}>Passengers</div>
+                      <div style={factLabel}>{t("common.passengers")}</div>
                       {ride.passengers?.length > 0 ? (
                         <div style={passengerList}>
                           {ride.passengers.map((p) => (
                             <span key={p.id} style={passenger} onClick={() => navigate(`/users/${p.id}/reviews`)}>
                               <Avatar size={28} name={`${p.name} ${p.lastName}`} src={photo(p.profilePictureUrl)} />
-                              {me && p.id === me.id ? "You" : `${p.name} ${p.lastName}`}
+                              {me && p.id === me.id ? t("common.you") : `${p.name} ${p.lastName}`}
                             </span>
                           ))}
                         </div>
                       ) : (
-                        <div style={mutedText}>No passengers with an account</div>
+                        <div style={mutedText}>{t("pastRides.noPassengersWithAnAccount")}</div>
                       )}
                     </div>
 
                     {ride.externalPassengers?.length > 0 && (
                       <div style={fact}>
-                        <div style={factLabel}>Passengers without accounts</div>
+                        <div style={factLabel}>{t("common.passengersWithoutAccounts")}</div>
                         <div style={factValue}>
                           {ride.externalPassengers.map(p => `${p.name} ${p.lastName}`).join(" · ")}
                         </div>
@@ -189,10 +193,10 @@ function PastRides() {
 
                   <div style={rateRow}>
                     <span style={mutedSmall}>
-                      {youDrove ? "How were your passengers? Leave them a rating." : "How was the ride? Leave your driver a rating."}
+                      {youDrove ? t("pastRides.howWereYourPassengersLeave") : t("pastRides.howWasTheRideLeave")}
                     </span>
                     <Button variant="secondary" icon={Star} onClick={() => navigate("/rate-rides")}>
-                      Rate
+                      {t("pastRides.rate")}
                     </Button>
                   </div>
 
@@ -206,19 +210,19 @@ function PastRides() {
 
           <div style={sideColumn}>
 
-            {latest && <RouteMap from={latest.fromCityName} to={latest.toCityName} />}
+            {latest && <RouteMap from={cityLabel(latest.fromCityName)} to={cityLabel(latest.toCityName)} />}
 
             <div style={thanksCard}>
-              <h2 style={cardTitle}>Good company deserves a thank-you.</h2>
-              <p style={thanksText}>Share a few words about your ride. Your feedback helps the next traveler choose with confidence.</p>
+              <h2 style={cardTitle}>{t("pastRides.goodCompanyDeservesAThank")}</h2>
+              <p style={thanksText}>{t("pastRides.shareAFewWordsAbout")}</p>
               <Button icon={Star} onClick={() => navigate("/rate-rides")} style={{ alignSelf: "flex-start" }}>
-                Rate past rides
+                {t("pastRides.ratePastRides")}
               </Button>
             </div>
 
             <div style={note}>
               <Bookmark size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-              <span>Trip details are saved here, so you can look back whenever you need them.</span>
+              <span>{t("pastRides.tripDetailsAreSavedHere")}</span>
             </div>
 
           </div>

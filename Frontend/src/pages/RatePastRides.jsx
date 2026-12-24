@@ -10,15 +10,18 @@ import StarRating from "../components/ui/StarRating";
 import StatusBadge from "../components/ui/StatusBadge";
 import { LIMITS } from "../utils/validation";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDate, formatTime } from "../utils/dates";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
-
-const SCORE_LABELS = { 1: "Poor", 2: "Fair", 3: "Good", 4: "Great ride", 5: "Excellent" };
 
 // ratings and comments are stored per ride AND person, so the same person on two rides gets separate forms
 const keyFor = (rideId, userId) => `${rideId}:${userId}`;
 
 function RatePastRides() {
+  const { t } = useTranslation();
   const [rides, setRides] = useState([]);
   const [participants, setParticipants] = useState({});
   const [ratings, setRatings] = useState({});
@@ -84,7 +87,7 @@ function RatePastRides() {
         comment: comments[key] || ""
       });
 
-      setSuccess(`Thanks! Your rating for ${person.name} was saved.`);
+      setSuccess(i18n.t("ratePastRides.saved", { name: person.name }));
 
       setParticipants(prev => {
 
@@ -118,7 +121,7 @@ function RatePastRides() {
     } catch (err) {
 
       console.error("RATING ERROR:", err);
-      setErrors(prev => ({ ...prev, [key]: err.response?.data?.message || "Failed to rate user" }));
+      setErrors(prev => ({ ...prev, [key]: err.response?.data?.message || i18n.t("ratePastRides.failedToRateUser") }));
 
     } finally {
 
@@ -147,12 +150,12 @@ function RatePastRides() {
 
         <div style={intro}>
           <div>
-            <div style={eyebrow}>A LITTLE FEEDBACK GOES A LONG WAY</div>
-            <h1 style={pageTitle}>How was the journey?</h1>
-            <p style={pageSubtitle}>Rate your past rides and help good travelers stand out.</p>
+            <div style={eyebrow}>{t("ratePastRides.aLittleFeedbackGoesALabel")}</div>
+            <h1 style={pageTitle}>{t("ratePastRides.howWasTheJourney")}</h1>
+            <p style={pageSubtitle}>{t("ratePastRides.rateYourPastRidesAnd")}</p>
           </div>
           {!loading && toReview > 0 && (
-            <StatusBadge tone="accent">{toReview} to review</StatusBadge>
+            <StatusBadge tone="accent">{t("ratePastRides.toReview", { count: toReview })}</StatusBadge>
           )}
         </div>
 
@@ -164,15 +167,15 @@ function RatePastRides() {
 
           <div style={mainColumn}>
 
-            {loading && <p style={mutedText}>Loading rides…</p>}
+            {loading && <p style={mutedText}>{t("common.loadingRides")}</p>}
 
             {!loading && ridesToRate.length === 0 && (
               <Card style={emptyState}>
                 <div style={emptyIcon}><HeartHandshake size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-                <h2 style={cardTitle}>You’re all caught up</h2>
-                <p style={emptyText}>There’s no one left to rate.</p>
+                <h2 style={cardTitle}>{t("ratePastRides.youreAllCaughtUp")}</h2>
+                <p style={emptyText}>{t("ratePastRides.theresNoOneLeftTo")}</p>
                 <Button variant="secondary" icon={Bookmark} onClick={() => navigate("/past-rides")}>
-                  View past rides
+                  {t("ratePastRides.viewPastRides")}
                 </Button>
               </Card>
             )}
@@ -187,15 +190,15 @@ function RatePastRides() {
 
                   <div style={cardTop}>
                     <span style={mutedSmall}>
-                      {departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {formatDate(departure)} · {formatTime(departure)}
                     </span>
-                    <StatusBadge tone="neutral">{isDriver ? "You were the driver" : "You were a passenger"}</StatusBadge>
+                    <StatusBadge tone="neutral">{isDriver ? t("ratePastRides.youWereTheDriver") : t("ratePastRides.youWereAPassenger")}</StatusBadge>
                   </div>
 
                   <div className="rf-route-row" style={routeRow}>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>FROM</div>
-                      <div className="rf-city" style={cityName}>{ride.fromCityName}</div>
+                      <div style={routeLabel}>{t("common.fromLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.fromCityName)}</div>
                     </div>
                     <div className="rf-route-line" style={routeLine}>
                       <span style={routeDot} />
@@ -203,8 +206,8 @@ function RatePastRides() {
                       <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                     </div>
                     <div style={routeEnd}>
-                      <div style={routeLabel}>TO</div>
-                      <div className="rf-city" style={cityName}>{ride.toCityName}</div>
+                      <div style={routeLabel}>{t("common.toLabel")}</div>
+                      <div className="rf-city" style={cityName}>{cityLabel(ride.toCityName)}</div>
                     </div>
                   </div>
 
@@ -223,27 +226,27 @@ function RatePastRides() {
                             <Avatar size={40} name={`${person.name} ${person.lastName}`} src={photo(person.profilePictureUrl)} />
                             <div>
                               <div style={strong}>{person.name} {person.lastName}</div>
-                              <div style={subLine}>{isDriver ? "Rate your passenger" : "Rate your driver"}</div>
+                              <div style={subLine}>{isDriver ? t("ratePastRides.rateYourPassenger") : t("ratePastRides.rateYourDriver")}</div>
                             </div>
                           </div>
 
                           <div style={starsBlock}>
                             <StarRating
                               value={score}
-                              label={`Rating for ${person.name}`}
+                              label={t("ratePastRides.ratingFor", { name: person.name })}
                               onChange={(v) => setRatings(prev => ({ ...prev, [key]: v }))}
                             />
                             <span style={mutedSmall}>
-                              {score ? `${score} of 5 · ${SCORE_LABELS[score]}` : "Choose a rating · 1 to 5 stars"}
+                              {score ? t("ratePastRides.scoreOf5", { score, label: t(`ratePastRides.scores.${score}`) }) : t("ratePastRides.chooseARating1To")}
                             </span>
                           </div>
                         </div>
 
                         <label style={reviewField}>
-                          <span style={fieldLabel}>Your review · optional</span>
+                          <span style={fieldLabel}>{t("ratePastRides.yourReviewOptional")}</span>
                           <textarea
                             className="rf-textarea"
-                            placeholder="What made the journey memorable?"
+                            placeholder={t("ratePastRides.whatMadeTheJourneyMemorable")}
                             value={comments[key] || ""}
                             onChange={(e) => setComments(prev => ({ ...prev, [key]: e.target.value }))}
                             rows={3}
@@ -258,13 +261,13 @@ function RatePastRides() {
                         {errors[key] && <div role="alert" style={errorBox}>{errors[key]}</div>}
 
                         <div style={submitRow}>
-                          <span style={mutedSmall}>Honest feedback helps the whole community.</span>
+                          <span style={mutedSmall}>{t("ratePastRides.honestFeedbackHelpsTheWhole")}</span>
                           <Button
                             icon={ArrowRight}
                             disabled={!score || submitting[key]}
                             onClick={() => submitRating(ride.rideId, person)}
                           >
-                            {submitting[key] ? "Saving…" : "Submit rating"}
+                            {submitting[key] ? t("common.saving") : t("ratePastRides.submitRating")}
                           </Button>
                         </div>
 
@@ -283,18 +286,18 @@ function RatePastRides() {
           <div style={sideColumn}>
 
             <div style={tipsCard}>
-              <h2 style={cardTitle}>For better rides ahead</h2>
+              <h2 style={cardTitle}>{t("ratePastRides.forBetterRidesAhead")}</h2>
               <div style={tipIcon}><Star size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-              <p style={tipsText}>Your experience matters. A thoughtful review makes the next shared journey a little easier.</p>
+              <p style={tipsText}>{t("ratePastRides.yourExperienceMattersAThoughtful")}</p>
               <div style={divider} />
-              <div style={question}>Was the driver on time?</div>
-              <div style={question}>Did you feel comfortable?</div>
-              <div style={question}>Was the car as described?</div>
+              <div style={question}>{t("ratePastRides.wasTheDriverOnTime")}</div>
+              <div style={question}>{t("ratePastRides.didYouFeelComfortable")}</div>
+              <div style={question}>{t("ratePastRides.wasTheCarAsDescribed")}</div>
             </div>
 
             <div style={note}>
               <HeartHandshake size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-              <span>Keep it kind, honest, and about the ride. Please don’t share anyone’s private information.</span>
+              <span>{t("ratePastRides.keepItKindHonestAnd")}</span>
             </div>
 
           </div>

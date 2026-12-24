@@ -1,18 +1,20 @@
 import { useEffect } from "react";
 import Button from "./Button";
+import { useTranslation } from "react-i18next";
 
 // Ride Fixer confirmation dialog (Figma "Dialog"); replaces window.confirm()
 export default function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   confirmVariant = "primary",
   busy = false,
   onConfirm,
   onCancel
 }) {
+  const { t } = useTranslation();
 
   // Escape closes the dialog
   useEffect(() => {
@@ -42,10 +44,10 @@ export default function ConfirmDialog({
 
         <div style={actions}>
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
-            {cancelLabel}
+            {cancelLabel ?? t("common.cancel")}
           </Button>
           <Button variant={confirmVariant} onClick={onConfirm} disabled={busy} autoFocus>
-            {confirmLabel}
+            {confirmLabel ?? t("confirmDialog.confirm")}
           </Button>
         </div>
       </div>

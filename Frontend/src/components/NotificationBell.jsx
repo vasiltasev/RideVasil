@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
 import api from "../api/axios";
 import { onRideHub, useRideHubConnected } from "../realtime/rideHub";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { formatDate } from "../utils/dates";
 
 const REFRESH_MS = 15000;
 const LIVE_REFRESH_MS = 60000;
@@ -22,15 +25,16 @@ function timeAgo(dateString) {
   const date = new Date(dateString.endsWith("Z") ? dateString : `${dateString}Z`);
   const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
 
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} h ago`;
-  if (minutes < 60 * 24 * 7) return `${Math.floor(minutes / (60 * 24))} d ago`;
-  return date.toLocaleDateString();
+  if (minutes < 1) return i18n.t("notificationBell.justNow");
+  if (minutes < 60) return i18n.t("notificationBell.minutesAgo", { count: minutes });
+  if (minutes < 60 * 24) return i18n.t("notificationBell.hoursAgo", { count: Math.floor(minutes / 60) });
+  if (minutes < 60 * 24 * 7) return i18n.t("notificationBell.daysAgo", { count: Math.floor(minutes / (60 * 24)) });
+  return formatDate(date);
 }
 
 // Bell in the top bar: unread badge (updated live, with polling as a fallback) and a dropdown with the latest notifications
 export default function NotificationBell() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const wrapperRef = useRef(null);
 
@@ -133,7 +137,7 @@ export default function NotificationBell() {
         style={bellButton}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-label={unread ? t("notificationBell.unread", { count: unread }) : t("notificationBell.notifications")}
       >
         <Bell size={20} strokeWidth={1.5} />
         {unread > 0 && <span style={badge}>{unread > 9 ? "9+" : unread}</span>}
@@ -142,21 +146,21 @@ export default function NotificationBell() {
       {open && (
         <div role="menu" className="rf-bell-panel" style={panel}>
           <div style={panelHeader}>
-            <span style={panelTitle}>Notifications</span>
+            <span style={panelTitle}>{t("notificationBell.notifications")}</span>
             {items.some(n => !n.isRead) && (
               <button type="button" className="rf-link" onClick={markAllRead} style={markAllButton}>
-                Mark all as read
+                {t("notificationBell.markAllAsRead")}
               </button>
             )}
           </div>
 
           <div style={list}>
-            {loading && items.length === 0 && <p style={emptyText}>Loading…</p>}
+            {loading && items.length === 0 && <p style={emptyText}>{t("common.loading")}</p>}
 
             {!loading && items.length === 0 && (
               <div style={emptyState}>
                 <Bell size={22} strokeWidth={1.5} color="var(--rf-coral)" />
-                <p style={emptyText}>You’re all caught up.</p>
+                <p style={emptyText}>{t("notificationBell.youreAllCaughtUp")}</p>
               </div>
             )}
 

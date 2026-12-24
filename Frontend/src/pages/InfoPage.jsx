@@ -2,13 +2,18 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import BrandLogo from "../components/ui/BrandLogo";
 import Card from "../components/ui/Card";
+import LanguageSwitch from "../components/LanguageSwitch";
 import { INFO_PAGES, INFO_PAGE_ORDER } from "../content/infoPages";
+import { INFO_PAGES_MK } from "../content/infoPages.mk";
+import { useTranslation } from "react-i18next";
 
 // Public info page (Terms, Privacy, Help & safety, Community guidelines).
 // Readable without logging in, so it has its own simple header instead of the Navbar.
 export default function InfoPage({ pageKey }) {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const page = INFO_PAGES[pageKey];
+  const pages = i18n.language === "mk" ? INFO_PAGES_MK : INFO_PAGES;
+  const page = pages[pageKey];
   const loggedIn = Boolean(localStorage.getItem("token"));
 
   const goBack = () => {
@@ -22,9 +27,12 @@ export default function InfoPage({ pageKey }) {
 
       <header className="rf-nav-row" style={header}>
         <BrandLogo onClick={() => navigate(loggedIn ? "/" : "/login")} />
-        <button type="button" className="rf-link" onClick={goBack} style={backButton}>
-          <ArrowLeft size={16} strokeWidth={1.5} /> Back
-        </button>
+        <div style={headerActions}>
+          <LanguageSwitch />
+          <button type="button" className="rf-link" onClick={goBack} style={backButton}>
+            <ArrowLeft size={16} strokeWidth={1.5} /> {t("infoPage.back")}
+          </button>
+        </div>
       </header>
 
       <main className="rf-page" style={pageStyle}>
@@ -34,7 +42,7 @@ export default function InfoPage({ pageKey }) {
           <h1 style={pageTitle}>{page.title}</h1>
           <p style={pageSubtitle}>{page.intro}</p>
           <p style={meta}>
-            Last updated {page.updated}{page.note ? ` · ${page.note}` : ""}
+            {t("infoPage.updated", { date: page.updated })}{page.note ? ` · ${page.note}` : ""}
           </p>
         </div>
 
@@ -46,7 +54,7 @@ export default function InfoPage({ pageKey }) {
                 <span style={sectionNumber}>{String(i + 1).padStart(2, "0")}</span>
                 {section.heading}
               </h2>
-              {section.text?.map(t => <p key={t} style={paragraph}>{t}</p>)}
+              {section.text?.map(text => <p key={text} style={paragraph}>{text}</p>)}
               {section.items && (
                 <ul style={list}>
                   {section.items.map(item => <li key={item} style={listItem}>{item}</li>)}
@@ -56,8 +64,8 @@ export default function InfoPage({ pageKey }) {
           ))}
         </Card>
 
-        <nav style={moreLinks} aria-label="More information">
-          <span style={moreLabel}>More information:</span>
+        <nav style={moreLinks} aria-label={t("infoPage.moreInformation")}>
+          <span style={moreLabel}>{t("infoPage.moreInformationColon")}</span>
           {INFO_PAGE_ORDER.filter(k => k !== pageKey).map(k => (
             <button
               key={k}
@@ -66,7 +74,7 @@ export default function InfoPage({ pageKey }) {
               onClick={() => navigate(INFO_PAGES[k].path)}
               style={moreLink}
             >
-              {INFO_PAGES[k].title}
+              {pages[k].title}
             </button>
           ))}
         </nav>
@@ -96,6 +104,12 @@ const header = {
   gap: "16px",
   padding: "0 56px",
   borderBottom: "1px solid var(--rf-border)"
+};
+
+const headerActions = {
+  display: "flex",
+  alignItems: "center",
+  gap: "18px"
 };
 
 const backButton = {

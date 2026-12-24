@@ -19,7 +19,7 @@ const brand = {
   display: "flex",
   alignItems: "center",
   gap: "11px",
-  fontFamily: "var(--rf-font)"
+  fontFamily: "'Lato', system-ui, sans-serif"   // the logo looks the same in every language
 };
 
 const brandMark = {

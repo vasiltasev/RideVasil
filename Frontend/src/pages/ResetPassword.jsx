@@ -7,9 +7,12 @@ import { authStyles as s } from "../components/authStyles";
 import Button from "../components/ui/Button";
 import TextField from "../components/ui/TextField";
 import { passwordError } from "../utils/validation";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 // Opened from the "Reset your password" email: /reset-password?token=...
 export default function ResetPassword() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get("token") || "";
@@ -31,8 +34,8 @@ export default function ResetPassword() {
     setError("");
 
     const errors = {
-      password: passwordError(form.password, "New password"),
-      repeat: form.repeat !== form.password ? "The two passwords don't match" : ""
+      password: passwordError(form.password, i18n.t("common.newPassword")),
+      repeat: form.repeat !== form.password ? i18n.t("resetPassword.theTwoPasswordsDontMatch") : ""
     };
     setFieldErrors(errors);
     if (errors.password || errors.repeat) return;
@@ -45,8 +48,8 @@ export default function ResetPassword() {
       localStorage.removeItem("refreshToken");
       navigate("/login", { state: { passwordReset: true } });
     } catch (err) {
-      const message = err.response?.data?.message || "Something went wrong. Please try again.";
-      if (/link is invalid or has expired/i.test(message)) setLinkProblem(true);
+      const message = err.response?.data?.message || i18n.t("common.somethingWentWrongPleaseTry");
+      if (/link is invalid or has expired|врската е неважечка/i.test(message)) setLinkProblem(true);
       else setError(message);
     } finally {
       setBusy(false);
@@ -55,7 +58,7 @@ export default function ResetPassword() {
 
   const eye = (
     <button type="button" className="rf-icon-button" onClick={() => setShow(v => !v)}
-      aria-label={show ? "Hide passwords" : "Show passwords"} style={s.iconButton}>
+      aria-label={show ? t("resetPassword.hidePasswords") : t("resetPassword.showPasswords")} style={s.iconButton}>
       {show ? <EyeOff size={17} strokeWidth={1.5} /> : <Eye size={17} strokeWidth={1.5} />}
     </button>
   );
@@ -63,25 +66,25 @@ export default function ResetPassword() {
   return (
     <AuthFormLayout>
       <div>
-        <div style={s.overline}>RESET PASSWORD</div>
-        <h1 style={s.title}>Choose a new password.</h1>
-        <p style={s.subtitle}>Use at least 8 characters with a letter and a number. You’ll be logged out on your other devices.</p>
+        <div style={s.overline}>{t("resetPassword.resetPasswordLabel")}</div>
+        <h1 style={s.title}>{t("resetPassword.chooseANewPassword")}</h1>
+        <p style={s.subtitle}>{t("resetPassword.useAtLeast8Characters")}</p>
       </div>
 
       {linkProblem ? (
         <>
-          <div role="alert" style={s.errorBox}>This link is invalid or has expired. Reset links work once and only for 1 hour.</div>
+          <div role="alert" style={s.errorBox}>{t("resetPassword.thisLinkIsInvalidOr")}</div>
           <div style={{ marginTop: "20px" }}>
-            <Button onClick={() => navigate("/forgot-password")}>Send me a new link</Button>
+            <Button onClick={() => navigate("/forgot-password")}>{t("common.sendMeANewLink")}</Button>
           </div>
         </>
       ) : (
         <form onSubmit={submit} noValidate>
           <div style={s.fields}>
             <TextField
-              label="New password"
+              label={t("common.newPassword")}
               type={show ? "text" : "password"}
-              placeholder="At least 8 characters"
+              placeholder={t("resetPassword.atLeast8Characters")}
               maxLength={100}
               value={form.password}
               onChange={(e) => setField("password", e.target.value)}
@@ -89,9 +92,9 @@ export default function ResetPassword() {
               endAdornment={eye}
             />
             <TextField
-              label="Repeat new password"
+              label={t("resetPassword.repeatNewPassword")}
               type={show ? "text" : "password"}
-              placeholder="Type it again"
+              placeholder={t("resetPassword.typeItAgain")}
               maxLength={100}
               value={form.repeat}
               onChange={(e) => setField("repeat", e.target.value)}
@@ -100,7 +103,7 @@ export default function ResetPassword() {
           </div>
 
           <Button type="submit" icon={Check} fullWidth disabled={busy} style={{ marginTop: "26px" }}>
-            {busy ? "Saving…" : "Save new password"}
+            {busy ? t("common.saving") : t("resetPassword.saveNewPassword")}
           </Button>
 
           {error && <div role="alert" style={s.errorBox}>{error}</div>}

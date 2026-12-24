@@ -5,9 +5,12 @@ import api from "../api/axios";
 import AuthFormLayout from "../components/AuthFormLayout";
 import { authStyles as s } from "../components/authStyles";
 import Button from "../components/ui/Button";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 // Opened from the "Confirm your email" message: /confirm-email?token=...
 export default function ConfirmEmail() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get("token") || "";
@@ -37,20 +40,20 @@ export default function ConfirmEmail() {
     setResend({ busy: true, message: "", error: "" });
     try {
       const res = await api.post("/users/send-confirmation");
-      setResend({ busy: false, message: res.data?.message || "We sent you a new link.", error: "" });
+      setResend({ busy: false, message: res.data?.message || i18n.t("common.weSentYouANew"), error: "" });
     } catch (err) {
-      setResend({ busy: false, message: "", error: err.response?.data?.message || "Could not send a new link." });
+      setResend({ busy: false, message: "", error: err.response?.data?.message || i18n.t("confirmEmail.couldNotSendANew") });
     }
   };
 
   return (
     <AuthFormLayout>
       <div>
-        <div style={s.overline}>CONFIRM EMAIL</div>
+        <div style={s.overline}>{t("confirmEmail.confirmEmailLabel")}</div>
         <h1 style={s.title}>
-          {state === "checking" && "Checking your link…"}
-          {state === "done" && "You’re all set."}
-          {state === "invalid" && "This link didn’t work."}
+          {state === "checking" && t("confirmEmail.checkingYourLink")}
+          {state === "done" && t("confirmEmail.youreAllSet")}
+          {state === "invalid" && t("confirmEmail.thisLinkDidntWork")}
         </h1>
       </div>
 
@@ -58,10 +61,10 @@ export default function ConfirmEmail() {
         <>
           <div role="status" style={{ ...s.successBox, display: "flex", gap: "10px", alignItems: "center" }}>
             <MailCheck size={18} strokeWidth={1.75} />
-            Your email is confirmed. You can now create rides and request seats.
+            {t("confirmEmail.yourEmailIsConfirmedYou")}
           </div>
           <div style={{ marginTop: "20px" }}>
-            <Button onClick={() => navigate(loggedIn ? "/" : "/login")}>{loggedIn ? "Find a ride" : "Log in"}</Button>
+            <Button onClick={() => navigate(loggedIn ? "/" : "/login")}>{loggedIn ? t("common.findRide") : t("common.logIn")}</Button>
           </div>
         </>
       )}
@@ -69,13 +72,13 @@ export default function ConfirmEmail() {
       {state === "invalid" && (
         <>
           <p style={s.subtitle}>
-            Confirmation links work once and expire after 24 hours. If you already confirmed your email, you don’t need to do anything.
+            {t("confirmEmail.confirmationLinksWorkOnceAnd")}
           </p>
           <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "20px" }}>
             {loggedIn ? (
-              <Button icon={Send} onClick={sendNewLink} disabled={resend.busy}>{resend.busy ? "Sending…" : "Send me a new link"}</Button>
+              <Button icon={Send} onClick={sendNewLink} disabled={resend.busy}>{resend.busy ? t("common.sending") : t("common.sendMeANewLink")}</Button>
             ) : (
-              <Button onClick={() => navigate("/login")}>Log in to get a new link</Button>
+              <Button onClick={() => navigate("/login")}>{t("confirmEmail.logInToGetA")}</Button>
             )}
           </div>
           {resend.message && <div role="status" style={s.successBox}>{resend.message}</div>}

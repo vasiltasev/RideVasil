@@ -55,7 +55,7 @@ namespace RideVasil.Web.Controllers
         {
             await _accountEmailService.ConfirmEmailAsync(request.Token);
 
-            return Ok(new MessageResponse { Message = "Your email is confirmed. You can now create rides and request seats." });
+            return Ok(new MessageResponse { Message = HttpContext.Translate("Your email is confirmed. You can now create rides and request seats.") });
         }
 
         // POST: api/users/send-confirmation - the "Resend email" button (signed in, email not confirmed yet)
@@ -68,7 +68,7 @@ namespace RideVasil.Web.Controllers
 
             var message = await _accountEmailService.ResendConfirmationAsync(userId);
 
-            return Ok(new MessageResponse { Message = message });
+            return Ok(new MessageResponse { Message = HttpContext.Translate(message) });
         }
 
         // POST: api/users/forgot-password - always the same answer, whether the email is registered or not
@@ -78,7 +78,7 @@ namespace RideVasil.Web.Controllers
         {
             await _accountEmailService.RequestPasswordResetAsync(request.Email);
 
-            return Ok(new MessageResponse { Message = "If an account exists for that email, we sent a link to reset the password. Check your inbox and spam folder." });
+            return Ok(new MessageResponse { Message = HttpContext.Translate("If an account exists for that email, we sent a link to reset the password. Check your inbox and spam folder.") });
         }
 
         // POST: api/users/reset-password - the link from the "Reset your password" message
@@ -88,7 +88,7 @@ namespace RideVasil.Web.Controllers
         {
             await _accountEmailService.ResetPasswordAsync(request.Token, request.NewPassword);
 
-            return Ok(new MessageResponse { Message = "Your password was changed. You can now log in with the new password." });
+            return Ok(new MessageResponse { Message = HttpContext.Translate("Your password was changed. You can now log in with the new password.") });
         }
 
         // POST: api/users/refresh - new login token from a refresh token (no Authorization header needed)
@@ -117,7 +117,7 @@ namespace RideVasil.Web.Controllers
         public async Task<IActionResult> UploadProfilePicture(IFormFile file)
         {
             if (file == null || file.Length == 0)
-                return BadRequest(new { statusCode = 400, message = "File is required" });
+                return BadRequest(new { statusCode = 400, message = HttpContext.Translate("File is required") });
 
             var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 

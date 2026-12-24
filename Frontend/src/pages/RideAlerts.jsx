@@ -5,14 +5,18 @@ import api from "../api/axios";
 import Navbar from "../components/Navbar";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDayLong } from "../utils/dates";
 
 // the backend's limit (RideAlertService.MaxAlertsPerUser)
 const MAX_ALERTS = 10;
 
 const dateLabel = (date) =>
   date
-    ? new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" })
-    : "Any date";
+    ? formatDayLong(new Date(`${date}T12:00:00`))
+    : i18n.t("rideAlerts.anyDate");
 
 // the search page with this alert's route (and day) filled in
 const searchLink = (a) => {
@@ -23,6 +27,7 @@ const searchLink = (a) => {
 
 // My journeys → Ride alerts: saved searches that send a notification when a matching ride is published
 export default function RideAlerts() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [alerts, setAlerts] = useState(null);
   const [error, setError] = useState("");
@@ -33,7 +38,7 @@ export default function RideAlerts() {
       .then(res => setAlerts(res.data || []))
       .catch(() => {
         setAlerts([]);
-        setError("Your ride alerts could not be loaded.");
+        setError(i18n.t("rideAlerts.yourRideAlertsCouldNot"));
       });
   }, []);
 
@@ -44,7 +49,7 @@ export default function RideAlerts() {
       await api.delete(`/ride-alerts/${id}`);
       setAlerts(prev => prev.filter(a => a.id !== id));
     } catch {
-      setError("The alert could not be deleted. Please try again.");
+      setError(i18n.t("rideAlerts.theAlertCouldNotBe"));
     } finally {
       setDeletingId(null);
     }
@@ -56,23 +61,22 @@ export default function RideAlerts() {
 
       <div className="rf-page" style={page}>
         <div>
-          <div style={eyebrow}>MY JOURNEYS</div>
-          <h1 style={pageTitle}>Ride alerts</h1>
+          <div style={eyebrow}>{t("common.myJourneysLabel")}</div>
+          <h1 style={pageTitle}>{t("navbar.rideAlerts")}</h1>
           <p style={pageSubtitle}>
-            We notify you as soon as someone publishes a ride that matches one of these. To add one, search for a route and
-            choose “Notify me about new rides”.
+            {t("rideAlerts.weNotifyYouAsSoon")}
           </p>
         </div>
 
         {error && <div role="alert" style={errorBox}>{error}</div>}
-        {alerts === null && <p style={mutedText}>Loading…</p>}
+        {alerts === null && <p style={mutedText}>{t("common.loading")}</p>}
 
         {alerts?.length === 0 && (
           <Card style={emptyState}>
             <div style={emptyIcon}><Bell size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-            <h2 style={cardTitle}>No ride alerts yet</h2>
-            <p style={emptyText}>Search for a route, then choose “Notify me about new rides” to hear about new rides first.</p>
-            <Button icon={Search} onClick={() => navigate("/")}>Find a ride</Button>
+            <h2 style={cardTitle}>{t("rideAlerts.noRideAlertsYet")}</h2>
+            <p style={emptyText}>{t("rideAlerts.searchForARouteThen")}</p>
+            <Button icon={Search} onClick={() => navigate("/")}>{t("common.findRide")}</Button>
           </Card>
         )}
 
@@ -84,23 +88,23 @@ export default function RideAlerts() {
 
                 <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                   <div style={route}>
-                    {a.fromCityName} <ArrowRight size={16} strokeWidth={1.75} style={{ verticalAlign: "-2px" }} /> {a.toCityName}
+                    {cityLabel(a.fromCityName)} <ArrowRight size={16} strokeWidth={1.75} style={{ verticalAlign: "-2px" }} /> {cityLabel(a.toCityName)}
                   </div>
                   <div style={mutedText}>{dateLabel(a.date)}</div>
                 </div>
 
                 <div style={actions}>
                   <Button variant="secondary" icon={Search} onClick={() => navigate(searchLink(a))} style={small}>
-                    Search now
+                    {t("rideAlerts.searchNow")}
                   </Button>
                   <Button variant="danger" icon={Trash2} disabled={deletingId === a.id} onClick={() => remove(a.id)} style={small}>
-                    {deletingId === a.id ? "Deleting…" : "Delete"}
+                    {deletingId === a.id ? t("common.deleting") : t("common.delete")}
                   </Button>
                 </div>
               </Card>
             ))}
 
-            <p style={mutedText}>{alerts.length} of {MAX_ALERTS} alerts used. Alerts for a date stop after that day.</p>
+            <p style={mutedText}>{t("rideAlerts.used", { used: alerts.length, max: MAX_ALERTS })}</p>
           </div>
         )}
       </div>

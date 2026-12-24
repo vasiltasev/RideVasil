@@ -7,11 +7,14 @@ import ConfirmDialog from "./ui/ConfirmDialog";
 import StatusBadge from "./ui/StatusBadge";
 import TextField from "./ui/TextField";
 import { LIMITS, MAX_SAVED_CARS, carErrors, firstError } from "../utils/validation";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 const EMPTY = { carMake: "", carModel: "", carYear: "", carColor: "", licensePlate: "", isDefault: false };
 
 // Profile -> My cars: saved cars to pick when creating or editing a ride (only you can see them)
 export default function MyCarsCard() {
+  const { t } = useTranslation();
   const [cars, setCars] = useState(null);
   const [editing, setEditing] = useState(null); // null | { id: null (new) or car id, form }
   const [fieldErrors, setFieldErrors] = useState({});
@@ -62,10 +65,10 @@ export default function MyCarsCard() {
       if (editing.id) await api.put(`/cars/${editing.id}`, body);
       else await api.post("/cars", body);
       setEditing(null);
-      setMessage({ type: "success", text: editing.id ? "Car updated." : "Car saved." });
+      setMessage({ type: "success", text: editing.id ? i18n.t("myCars.carUpdated") : i18n.t("myCars.carSaved") });
       load();
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "The car could not be saved." });
+      setMessage({ type: "error", text: err.response?.data?.message || i18n.t("myCars.theCarCouldNotBe") });
     } finally {
       setBusy(false);
     }
@@ -77,7 +80,7 @@ export default function MyCarsCard() {
       await api.post(`/cars/${car.id}/default`);
       load();
     } catch {
-      setMessage({ type: "error", text: "Could not change the default car." });
+      setMessage({ type: "error", text: i18n.t("myCars.couldNotChangeTheDefault") });
     }
   };
 
@@ -86,10 +89,10 @@ export default function MyCarsCard() {
     try {
       await api.delete(`/cars/${toDelete.id}`);
       setToDelete(null);
-      setMessage({ type: "success", text: "Car deleted." });
+      setMessage({ type: "success", text: i18n.t("myCars.carDeleted") });
       load();
     } catch {
-      setMessage({ type: "error", text: "The car could not be deleted." });
+      setMessage({ type: "error", text: i18n.t("myCars.theCarCouldNotBeDeleted") });
     } finally {
       setBusy(false);
     }
@@ -101,18 +104,18 @@ export default function MyCarsCard() {
     <Card style={{ gap: "18px" }}>
       <div style={top}>
         <div>
-          <h2 style={title}>My cars</h2>
-          <p style={text}>Pick one when you create or edit a ride. Only you can see this list.</p>
+          <h2 style={title}>{t("myCars.myCars")}</h2>
+          <p style={text}>{t("myCars.pickOneWhenYouCreate")}</p>
         </div>
         {!editing && (
           <Button variant="secondary" icon={Plus} onClick={startAdd} disabled={full || cars === null}>
-            Add car
+            {t("myCars.addCar")}
           </Button>
         )}
       </div>
 
-      {cars === null && <p style={text}>Loading…</p>}
-      {cars?.length === 0 && !editing && <p style={text}>No saved cars yet.</p>}
+      {cars === null && <p style={text}>{t("common.loading")}</p>}
+      {cars?.length === 0 && !editing && <p style={text}>{t("myCars.noSavedCarsYet")}</p>}
 
       {cars?.map(car => (
         <div key={car.id} style={carRow}>
@@ -120,41 +123,41 @@ export default function MyCarsCard() {
           <div style={{ flex: "1 1 200px", minWidth: 0 }}>
             <div style={carName}>
               {car.make} {car.model}
-              {car.isDefault && <StatusBadge tone="accent" style={{ marginLeft: "10px" }}>Default</StatusBadge>}
+              {car.isDefault && <StatusBadge tone="accent" style={{ marginLeft: "10px" }}>{t("myCars.default")}</StatusBadge>}
             </div>
             <div style={text}>{car.year} · {car.color} · {car.licensePlate}</div>
           </div>
           <div style={actions}>
             {!car.isDefault && (
-              <Button variant="secondary" icon={Star} style={small} onClick={() => makeDefault(car)}>Make default</Button>
+              <Button variant="secondary" icon={Star} style={small} onClick={() => makeDefault(car)}>{t("myCars.makeDefault")}</Button>
             )}
-            <Button variant="secondary" icon={Pencil} style={small} onClick={() => startEdit(car)}>Edit</Button>
-            <Button variant="danger" icon={Trash2} style={small} onClick={() => setToDelete(car)}>Delete</Button>
+            <Button variant="secondary" icon={Pencil} style={small} onClick={() => startEdit(car)}>{t("myCars.edit")}</Button>
+            <Button variant="danger" icon={Trash2} style={small} onClick={() => setToDelete(car)}>{t("common.delete")}</Button>
           </div>
         </div>
       ))}
 
-      {full && !editing && <p style={text}>You can save up to {MAX_SAVED_CARS} cars.</p>}
+      {full && !editing && <p style={text}>{t("myCars.limit", { max: MAX_SAVED_CARS })}</p>}
 
       {editing && (
         <form onSubmit={save} style={form} noValidate>
-          <h3 style={formTitle}>{editing.id ? "Edit car" : "Add a car"}</h3>
+          <h3 style={formTitle}>{editing.id ? t("myCars.editCar") : t("myCars.addACar")}</h3>
           <div className="rf-field-row" style={row}>
-            <TextField label="Car make" placeholder="e.g. Volkswagen" maxLength={LIMITS.carTextMax} value={editing.form.carMake} onChange={(e) => setField("carMake", e.target.value)} error={fieldErrors.carMake} />
-            <TextField label="Car model" placeholder="e.g. Golf" maxLength={LIMITS.carTextMax} value={editing.form.carModel} onChange={(e) => setField("carModel", e.target.value)} error={fieldErrors.carModel} />
+            <TextField label={t("common.carMake")} placeholder={t("common.eGVolkswagen")} maxLength={LIMITS.carTextMax} value={editing.form.carMake} onChange={(e) => setField("carMake", e.target.value)} error={fieldErrors.carMake} />
+            <TextField label={t("common.carModel")} placeholder={t("common.eGGolf")} maxLength={LIMITS.carTextMax} value={editing.form.carModel} onChange={(e) => setField("carModel", e.target.value)} error={fieldErrors.carModel} />
           </div>
           <div className="rf-field-row" style={row}>
-            <TextField label="Car year" type="number" placeholder="YYYY" min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} value={editing.form.carYear} onChange={(e) => setField("carYear", e.target.value)} error={fieldErrors.carYear} />
-            <TextField label="Car color" placeholder="e.g. Gray" maxLength={LIMITS.carColorMax} value={editing.form.carColor} onChange={(e) => setField("carColor", e.target.value)} error={fieldErrors.carColor} />
+            <TextField label={t("common.carYear")} type="number" placeholder={t("common.yyyyLabel")} min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} value={editing.form.carYear} onChange={(e) => setField("carYear", e.target.value)} error={fieldErrors.carYear} />
+            <TextField label={t("common.carColor")} placeholder={t("myCars.eGGray")} maxLength={LIMITS.carColorMax} value={editing.form.carColor} onChange={(e) => setField("carColor", e.target.value)} error={fieldErrors.carColor} />
           </div>
-          <TextField label="License plate" placeholder="e.g. SK 1234 AB" maxLength={LIMITS.plateMax} value={editing.form.licensePlate} onChange={(e) => setField("licensePlate", e.target.value)} error={fieldErrors.licensePlate} />
+          <TextField label={t("common.licensePlate")} placeholder={t("common.eGSk1234Ab")} maxLength={LIMITS.plateMax} value={editing.form.licensePlate} onChange={(e) => setField("licensePlate", e.target.value)} error={fieldErrors.licensePlate} />
           <label style={checkRow}>
             <input type="checkbox" checked={editing.form.isDefault} onChange={(e) => setField("isDefault", e.target.checked)} style={checkbox} />
-            Use as my default car
+            {t("myCars.useAsMyDefaultCar")}
           </label>
           <div style={actions}>
-            <Button type="submit" disabled={busy}>{busy ? "Saving…" : editing.id ? "Save changes" : "Save car"}</Button>
-            <Button variant="secondary" onClick={() => setEditing(null)} disabled={busy}>Cancel</Button>
+            <Button type="submit" disabled={busy}>{busy ? t("common.saving") : editing.id ? t("myCars.saveChanges") : t("myCars.saveCar")}</Button>
+            <Button variant="secondary" onClick={() => setEditing(null)} disabled={busy}>{t("common.cancel")}</Button>
           </div>
         </form>
       )}
@@ -163,9 +166,9 @@ export default function MyCarsCard() {
 
       <ConfirmDialog
         open={!!toDelete}
-        title="Delete this car?"
-        description={toDelete ? `${toDelete.make} ${toDelete.model} (${toDelete.licensePlate}) is removed from My cars. Rides you already posted keep their car details.` : ""}
-        confirmLabel="Delete car"
+        title={t("myCars.deleteThisCar")}
+        description={toDelete ? t("myCars.deleteText", { car: `${toDelete.make} ${toDelete.model} (${toDelete.licensePlate})` }) : ""}
+        confirmLabel={t("myCars.deleteCar")}
         confirmVariant="danger"
         busy={busy}
         onConfirm={remove}

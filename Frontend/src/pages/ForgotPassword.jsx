@@ -7,10 +7,13 @@ import { authStyles as s } from "../components/authStyles";
 import Button from "../components/ui/Button";
 import TextField from "../components/ui/TextField";
 import { emailError } from "../utils/validation";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 // "Forgot password?" -> we email a link to /reset-password.
 // The answer is always the same, so this page never reveals whether an email is registered.
 export default function ForgotPassword() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState("");
@@ -29,9 +32,9 @@ export default function ForgotPassword() {
     setBusy(true);
     try {
       const res = await api.post("/users/forgot-password", { email });
-      setSentMessage(res.data?.message || "If an account exists for that email, we sent a link to reset the password.");
+      setSentMessage(res.data?.message || i18n.t("forgotPassword.ifAnAccountExistsFor"));
     } catch (err) {
-      setError(err.response?.data?.message || "Something went wrong. Please try again.");
+      setError(err.response?.data?.message || i18n.t("common.somethingWentWrongPleaseTry"));
     } finally {
       setBusy(false);
     }
@@ -40,25 +43,25 @@ export default function ForgotPassword() {
   return (
     <AuthFormLayout>
       <div>
-        <div style={s.overline}>FORGOT PASSWORD</div>
-        <h1 style={s.title}>Let’s get you back in.</h1>
-        <p style={s.subtitle}>Enter the email you registered with and we’ll send you a link to choose a new password.</p>
+        <div style={s.overline}>{t("forgotPassword.forgotPasswordLabel")}</div>
+        <h1 style={s.title}>{t("forgotPassword.letsGetYouBackIn")}</h1>
+        <p style={s.subtitle}>{t("forgotPassword.enterTheEmailYouRegistered")}</p>
       </div>
 
       {sentMessage ? (
         <>
           <div role="status" style={s.successBox}>{sentMessage}</div>
-          <p style={{ ...s.subtitle, fontSize: "14px" }}>The link works for 1 hour. Didn’t get it? Wait a minute, check your spam folder, then try again.</p>
+          <p style={{ ...s.subtitle, fontSize: "14px" }}>{t("forgotPassword.theLinkWorksFor1")}</p>
           <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "20px" }}>
-            <Button onClick={() => navigate("/login")}>Back to log in</Button>
-            <Button variant="secondary" onClick={() => { setSentMessage(""); }}>Try again</Button>
+            <Button onClick={() => navigate("/login")}>{t("forgotPassword.backToLogIn")}</Button>
+            <Button variant="secondary" onClick={() => { setSentMessage(""); }}>{t("forgotPassword.tryAgain")}</Button>
           </div>
         </>
       ) : (
         <form onSubmit={submit} noValidate>
           <div style={s.fields}>
             <TextField
-              label="Email address"
+              label={t("common.emailAddress")}
               icon={Mail}
               type="email"
               placeholder="you@example.com"
@@ -70,7 +73,7 @@ export default function ForgotPassword() {
           </div>
 
           <Button type="submit" icon={Send} fullWidth disabled={busy} style={{ marginTop: "26px" }}>
-            {busy ? "Sending…" : "Send reset link"}
+            {busy ? t("common.sending") : t("forgotPassword.sendResetLink")}
           </Button>
 
           {error && <div role="alert" style={s.errorBox}>{error}</div>}

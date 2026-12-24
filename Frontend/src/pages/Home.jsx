@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, ArrowUpRight, CircleDot, Hourglass, MapPin, Search, ShieldCheck, SlidersHorizontal, Star } from "lucide-react";
+import MadeBy from "../components/MadeBy";
 import Navbar from "../components/Navbar";
 import api from "../api/axios";
 import Avatar from "../components/ui/Avatar";
@@ -11,17 +12,22 @@ import TextField from "../components/ui/TextField";
 import RideAlertPrompt from "../components/RideAlertPrompt";
 import DemoRoutes from "../components/DemoRoutes";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDate, formatTime } from "../utils/dates";
 
 
 // "sortBy:sortOrder" values; "" = backend default (earliest departure first)
 const SORT_OPTIONS = [
-  { value: "", label: "Earliest departure" },
-  { value: "departure:desc", label: "Latest departure" },
-  { value: "price:asc", label: "Lowest price" },
-  { value: "price:desc", label: "Highest price" }
+  { value: "", labelKey: "home.sort.earliest" },
+  { value: "departure:desc", labelKey: "home.sort.latest" },
+  { value: "price:asc", labelKey: "home.sort.cheapest" },
+  { value: "price:desc", labelKey: "home.sort.dearest" }
 ];
 
 function Home({ demoRoutes }) {
+  const { t } = useTranslation();
 
   const navigate = useNavigate();
 
@@ -140,7 +146,7 @@ function Home({ demoRoutes }) {
     setSearchError("");
 
     if (!fromCityId || !toCityId) {
-      setSearchError("Please select both cities from the suggestions list.");
+      setSearchError(i18n.t("common.pleaseSelectBothCitiesFrom"));
       return;
     }
 
@@ -187,7 +193,7 @@ function Home({ demoRoutes }) {
     } catch (err) {
 
       console.error("SEARCH ERROR:", err);
-      setSearchError(err.response?.data?.message || "Failed to search rides. Please try again.");
+      setSearchError(err.response?.data?.message || i18n.t("home.failedToSearchRidesPlease"));
 
     } finally {
 
@@ -235,7 +241,7 @@ function Home({ demoRoutes }) {
 
     } catch (err) {
 
-      setRideError(rideId, err.response?.data?.message || "Failed to request seat");
+      setRideError(rideId, err.response?.data?.message || i18n.t("home.failedToRequestSeat"));
 
     }
   };
@@ -250,7 +256,7 @@ function Home({ demoRoutes }) {
 
     } catch {
 
-      setRideError(rideId, "Failed to leave ride");
+      setRideError(rideId, i18n.t("common.failedToLeaveRide"));
 
     }
   };
@@ -260,7 +266,7 @@ function Home({ demoRoutes }) {
       await api.post(`/rides/${rideId}/waitlist`);
       performSearch(page);
     } catch (err) {
-      setRideError(rideId, err.response?.data?.message || "Could not join the waiting list");
+      setRideError(rideId, err.response?.data?.message || i18n.t("home.couldNotJoinTheWaiting"));
     }
   };
 
@@ -269,7 +275,7 @@ function Home({ demoRoutes }) {
       await api.delete(`/rides/${rideId}/waitlist`);
       performSearch(page);
     } catch {
-      setRideError(rideId, "Could not leave the waiting list");
+      setRideError(rideId, i18n.t("home.couldNotLeaveTheWaiting"));
     }
   };
 
@@ -277,20 +283,21 @@ function Home({ demoRoutes }) {
 
     switch (status) {
 
-      case 0: return { label: "Request pending", tone: "accent" };
-      case 1: return { label: "Seat confirmed", tone: "success" };
-      case 2: return { label: "Request declined", tone: "danger" };
-      case 3: return { label: "Request cancelled", tone: "neutral" };
-      default: return { label: "Unknown", tone: "neutral" };
+      case 0: return { label: i18n.t("home.requestPending"), tone: "accent" };
+      case 1: return { label: i18n.t("home.seatConfirmed"), tone: "success" };
+      case 2: return { label: i18n.t("home.requestDeclined"), tone: "danger" };
+      case 3: return { label: i18n.t("home.requestCancelled"), tone: "neutral" };
+      default: return { label: i18n.t("common.unknown"), tone: "neutral" };
 
     }
   };
 
-  const sortLabel = SORT_OPTIONS.find(o => o.value === sort)?.label;
+  const sortLabel = t(SORT_OPTIONS.find(o => o.value === sort).labelKey);
 
   return (
 
     <div style={background}>
+      <MadeBy />
       <Navbar />
 
       <div className="rf-page" style={page_}>
@@ -298,9 +305,9 @@ function Home({ demoRoutes }) {
         {/* PAGE INTRODUCTION */}
 
         <div>
-          <div style={eyebrow}>THE ROAD IS BETTER TOGETHER</div>
-          <h1 style={pageTitle}>Where are you headed?</h1>
-          <p style={pageSubtitle}>Find a shared ride and make the journey part of the story.</p>
+          <div style={eyebrow}>{t("home.theRoadIsBetterTogetherLabel")}</div>
+          <h1 style={pageTitle}>{t("home.whereAreYouHeaded")}</h1>
+          <p style={pageSubtitle}>{t("home.findASharedRideAnd")}</p>
         </div>
 
         {/* SEARCH BAR */}
@@ -311,11 +318,11 @@ function Home({ demoRoutes }) {
 
             <div style={cityField}>
               <TextField
-                label="Leaving from"
+                label={t("home.leavingFrom")}
                 icon={CircleDot}
                 type="text"
-                placeholder="From city"
-                value={fromCity}
+                placeholder={t("common.fromCity")}
+                value={fromCityId ? cityLabel(fromCity) : fromCity}
                 onChange={handleFromChange}
                 autoComplete="off"
               />
@@ -328,7 +335,7 @@ function Home({ demoRoutes }) {
                       onClick={() => selectFromCity(city)}
                       style={suggestionItem}
                     >
-                      {city.name}
+                      {cityLabel(city.name)}
                     </div>
                   ))}
                 </div>
@@ -339,7 +346,7 @@ function Home({ demoRoutes }) {
               type="button"
               className="rf-swap-button"
               onClick={swapCities}
-              aria-label="Swap cities"
+              aria-label={t("home.swapCities")}
               style={swapButton}
             >
               <ArrowLeftRight size={18} strokeWidth={1.5} />
@@ -347,11 +354,11 @@ function Home({ demoRoutes }) {
 
             <div style={cityField}>
               <TextField
-                label="Going to"
+                label={t("home.goingTo")}
                 icon={MapPin}
                 type="text"
-                placeholder="To city"
-                value={toCity}
+                placeholder={t("common.toCity")}
+                value={toCityId ? cityLabel(toCity) : toCity}
                 onChange={handleToChange}
                 autoComplete="off"
               />
@@ -364,7 +371,7 @@ function Home({ demoRoutes }) {
                       onClick={() => selectToCity(city)}
                       style={suggestionItem}
                     >
-                      {city.name}
+                      {cityLabel(city.name)}
                     </div>
                   ))}
                 </div>
@@ -372,14 +379,14 @@ function Home({ demoRoutes }) {
             </div>
 
             <TextField
-              label="Departure"
+              label={t("common.departure")}
               type="date"
               value={departureDate}
               onChange={(e) => setDepartureDate(e.target.value)}
             />
 
             <Button icon={Search} onClick={handleSearch} disabled={loading} style={{ flexShrink: 0 }}>
-              Search rides
+              {t("home.searchRides")}
             </Button>
 
           </div>
@@ -396,7 +403,7 @@ function Home({ demoRoutes }) {
 
           <div className="rf-filters-toggle">
             <Button variant="secondary" icon={SlidersHorizontal} fullWidth aria-expanded={filtersOpen} onClick={() => setFiltersOpen(o => !o)}>
-              {filtersOpen ? "Hide filters" : "Filters & sorting"}
+              {filtersOpen ? t("home.hideFilters") : t("home.filtersSorting")}
             </Button>
           </div>
 
@@ -404,16 +411,16 @@ function Home({ demoRoutes }) {
 
             <Card style={filterCard}>
 
-              <h2 style={cardTitle}>Refine your ride</h2>
+              <h2 style={cardTitle}>{t("home.refineYourRide")}</h2>
 
-              <TextField as="select" label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>
-                {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              <TextField as="select" label={t("home.sortBy")} value={sort} onChange={(e) => setSort(e.target.value)}>
+                {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </TextField>
 
-              <TextField as="select" label="Driver" value={driverGender} onChange={(e) => setDriverGender(e.target.value)}>
-                <option value="">Any driver</option>
-                <option value="0">Male driver</option>
-                <option value="1">Female driver</option>
+              <TextField as="select" label={t("common.driver")} value={driverGender} onChange={(e) => setDriverGender(e.target.value)}>
+                <option value="">{t("home.anyDriver")}</option>
+                <option value="0">{t("home.maleDriver")}</option>
+                <option value="1">{t("home.femaleDriver")}</option>
               </TextField>
 
               <label style={checkRow}>
@@ -427,48 +434,48 @@ function Home({ demoRoutes }) {
                   }}
                   style={checkbox}
                 />
-                Hide full rides
+                {t("home.hideFullRides")}
               </label>
 
-              <TextField as="select" label="Minimum seats" value={minSeats} onChange={(e) => setMinSeats(e.target.value)}>
-                <option value="">Any</option>
-                <option value="1">1 or more</option>
-                <option value="2">2 or more</option>
-                <option value="3">3 or more</option>
-                <option value="4">4 or more</option>
+              <TextField as="select" label={t("home.minimumSeats")} value={minSeats} onChange={(e) => setMinSeats(e.target.value)}>
+                <option value="">{t("home.any")}</option>
+                <option value="1">{t("home.1OrMore")}</option>
+                <option value="2">{t("home.2OrMore")}</option>
+                <option value="3">{t("home.3OrMore")}</option>
+                <option value="4">{t("home.4OrMore")}</option>
               </TextField>
 
-              <TextField as="select" label="Driver rating" value={minRating} onChange={(e) => setMinRating(e.target.value)}>
-                <option value="">Any rating</option>
-                <option value="3">3★ and up</option>
-                <option value="4">4★ and up</option>
-                <option value="4.5">4.5★ and up</option>
+              <TextField as="select" label={t("home.driverRating")} value={minRating} onChange={(e) => setMinRating(e.target.value)}>
+                <option value="">{t("home.anyRating")}</option>
+                <option value="3">{t("home.3StarsAndUp")}</option>
+                <option value="4">{t("home.4StarsAndUp")}</option>
+                <option value="4.5">{t("home.45StarsAndUp")}</option>
               </TextField>
 
               <div style={divider} />
 
               <TextField
-                label="Maximum price per seat"
+                label={t("home.maximumPricePerSeat")}
                 type="number"
                 min="1"
-                placeholder="No limit"
+                placeholder={t("home.noLimit")}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
               />
 
               <Button variant="secondary" fullWidth onClick={handleSearch} disabled={loading}>
-                Apply filters
+                {t("home.applyFilters")}
               </Button>
 
               <button type="button" className="rf-link" onClick={resetFilters} style={resetLink}>
-                Reset all filters
+                {t("home.resetAllFilters")}
               </button>
 
             </Card>
 
             <div style={note}>
               <ShieldCheck size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-              <span>Get to know your driver. Check their rating and trip details before requesting a seat.</span>
+              <span>{t("home.getToKnowYourDriver")}</span>
             </div>
 
           </div>
@@ -477,21 +484,21 @@ function Home({ demoRoutes }) {
 
           <div style={results}>
 
-            {loading && <p style={mutedText}>Searching rides…</p>}
+            {loading && <p style={mutedText}>{t("home.searchingRides")}</p>}
 
             {!loading && !hasSearched && (
               <Card style={emptyState}>
                 <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-                <h2 style={cardTitle}>Find your next ride</h2>
-                <p style={emptyText}>Choose where you’re leaving from and where you’re going to see available rides.</p>
+                <h2 style={cardTitle}>{t("home.findYourNextRide")}</h2>
+                <p style={emptyText}>{t("home.chooseWhereYoureLeavingFrom")}</p>
               </Card>
             )}
 
             {!loading && hasSearched && rides.length === 0 && (
               <Card style={emptyState}>
                 <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-                <h2 style={cardTitle}>No rides match your search</h2>
-                <p style={emptyText}>Try another date or a nearby city.</p>
+                <h2 style={cardTitle}>{t("home.noRidesMatchYourSearch")}</h2>
+                <p style={emptyText}>{t("home.tryAnotherDateOrA")}</p>
               </Card>
             )}
 
@@ -504,9 +511,9 @@ function Home({ demoRoutes }) {
               <>
                 <div style={resultsHeader}>
                   <span style={resultsCount}>
-                    {rides.length} {rides.length === 1 ? "ride" : "rides"} available{page > 1 ? ` · page ${page}` : ""}
+                    {t("home.available", { count: rides.length })}{page > 1 ? ` · ${t("home.page", { page })}` : ""}
                   </span>
-                  <span style={mutedSmall}>Sorted by {sortLabel?.toLowerCase()}</span>
+                  <span style={mutedSmall}>{t("home.sortedBy", { order: sortLabel.toLowerCase() })}</span>
                 </div>
 
                 {lastSearch && <RideAlertPrompt key={JSON.stringify(lastSearch)} search={lastSearch} />}
@@ -534,18 +541,18 @@ function Home({ demoRoutes }) {
                             <div style={strong}>{ride.driverName} {ride.driverLastName}</div>
                             <div style={ratingLine}>
                               <Star size={12} strokeWidth={1.5} fill="currentColor" />
-                              {ride.driverRating > 0 ? `${ride.driverRating.toFixed(1)} · Driver rating` : "No ratings yet"}
+                              {ride.driverRating > 0 ? `${ride.driverRating.toFixed(1)} · ${t("home.driverRating")}` : t("common.noRatingsYet")}
                             </div>
                           </div>
                         </div>
 
-                        <StatusBadge tone="success">Active</StatusBadge>
+                        <StatusBadge tone="success">{t("home.active")}</StatusBadge>
                       </div>
 
                       <div className="rf-route-row" style={routeRow}>
                         <div style={routeEnd}>
-                          <div style={routeLabel}>FROM</div>
-                          <div className="rf-city" style={cityName}>{ride.fromCityName}</div>
+                          <div style={routeLabel}>{t("common.fromLabel")}</div>
+                          <div className="rf-city" style={cityName}>{cityLabel(ride.fromCityName)}</div>
                         </div>
                         <div className="rf-route-line" style={routeLine}>
                           <span style={routeDot} />
@@ -553,25 +560,25 @@ function Home({ demoRoutes }) {
                           <ArrowRight size={18} strokeWidth={1.5} color="var(--rf-coral)" />
                         </div>
                         <div style={routeEnd}>
-                          <div style={routeLabel}>TO</div>
-                          <div className="rf-city" style={cityName}>{ride.toCityName}</div>
+                          <div style={routeLabel}>{t("common.toLabel")}</div>
+                          <div className="rf-city" style={cityName}>{cityLabel(ride.toCityName)}</div>
                         </div>
                       </div>
 
                       <div className="rf-ride-facts" style={facts}>
                         <div style={fact}>
-                          <div style={factLabel}>Departure</div>
+                          <div style={factLabel}>{t("common.departure")}</div>
                           <div style={factValue}>
-                            {departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            {formatDate(departure)} · {formatTime(departure)}
                           </div>
                         </div>
                         <div style={fact}>
-                          <div style={factLabel}>Seats left</div>
-                          <div style={factValue}>{ride.availableSeats} {ride.availableSeats === 1 ? "seat" : "seats"}</div>
+                          <div style={factLabel}>{t("home.seatsLeft")}</div>
+                          <div style={factValue}>{t("home.seats", { count: ride.availableSeats })}</div>
                         </div>
                         <div style={priceBlock}>
                           <div style={price}>{ride.pricePerSeat}</div>
-                          <div style={mutedSmall}>price per seat</div>
+                          <div style={mutedSmall}>{t("common.pricePerSeat2")}</div>
                         </div>
                       </div>
 
@@ -579,14 +586,14 @@ function Home({ demoRoutes }) {
 
                       {ride.notes?.trim() && (
                         <div style={notesBox}>
-                          <div style={factLabel}>Notes from the driver</div>
+                          <div style={factLabel}>{t("common.notesFromTheDriver")}</div>
                           <div style={notesText}>{ride.notes}</div>
                         </div>
                       )}
 
                       <div className="rf-ride-facts" style={facts}>
                         <div style={fact}>
-                          <div style={factLabel}>Vehicle</div>
+                          <div style={factLabel}>{t("home.vehicle")}</div>
                           <div style={factValue}>
                             {[`${ride.carMake ?? ""} ${ride.carModel ?? ""}`.trim(), ride.carYear, ride.carColor].filter(Boolean).join(" · ")}
                           </div>
@@ -594,7 +601,7 @@ function Home({ demoRoutes }) {
 
                         {ride.passengers?.length > 0 && (
                           <div style={fact}>
-                            <div style={factLabel}>Passengers</div>
+                            <div style={factLabel}>{t("common.passengers")}</div>
                             <div style={passengerList}>
                               {ride.passengers.map(p => (
                                 <span
@@ -616,7 +623,7 @@ function Home({ demoRoutes }) {
 
                         {ride.externalPassengers?.length > 0 && (
                           <div style={fact}>
-                            <div style={factLabel}>Additional passengers</div>
+                            <div style={factLabel}>{t("common.additionalPassengers")}</div>
                             <div style={factValue}>
                               {ride.externalPassengers.map(p => `${p.name} ${p.lastName}`).join(" · ")}
                             </div>
@@ -627,23 +634,23 @@ function Home({ demoRoutes }) {
                       <div style={rideBottom}>
                         {request == null && ride.waitlistPosition != null && ride.availableSeats <= 0 ? (
                           <>
-                            <StatusBadge tone="accent">On the waiting list · #{ride.waitlistPosition} in line</StatusBadge>
+                            <StatusBadge tone="accent">{t("home.onWaitlist", { position: ride.waitlistPosition })}</StatusBadge>
                             <Button variant="secondary" onClick={() => handleLeaveWaitlist(ride.id)}>
-                              Leave waiting list
+                              {t("common.leaveWaitingList")}
                             </Button>
                           </>
                         ) : request == null && ride.availableSeats <= 0 ? (
                           <>
-                            <span style={mutedSmall}>This ride is full. Join the waiting list and we’ll tell you when a seat opens up.</span>
+                            <span style={mutedSmall}>{t("home.thisRideIsFullJoin")}</span>
                             <Button variant="secondary" icon={Hourglass} onClick={() => handleJoinWaitlist(ride.id)}>
-                              Join waiting list
+                              {t("home.joinWaitingList")}
                             </Button>
                           </>
                         ) : request == null ? (
                           <>
-                            <span style={mutedSmall}>Send a request. The driver confirms your seat.</span>
+                            <span style={mutedSmall}>{t("home.sendARequestTheDriver")}</span>
                             <Button icon={ArrowUpRight} onClick={() => handleRequestSeat(ride.id)}>
-                              Request seat
+                              {t("common.requestSeat")}
                             </Button>
                           </>
                         ) : (
@@ -651,7 +658,7 @@ function Home({ demoRoutes }) {
                             <StatusBadge tone={request.tone}>{request.label}</StatusBadge>
                             {ride.myRequestStatus === 1 && (
                               <Button variant="danger" onClick={() => handleLeaveRide(ride.id)}>
-                                Leave ride
+                                {t("common.leaveRide")}
                               </Button>
                             )}
                           </>
@@ -673,7 +680,7 @@ function Home({ demoRoutes }) {
                     onClick={() => changePage(page - 1)}
                     style={pageButton}
                   >
-                    ← Previous
+                    {t("home.previous")}
                   </button>
 
                   <span style={pageNumber}>{page}</span>
@@ -685,7 +692,7 @@ function Home({ demoRoutes }) {
                     onClick={() => changePage(page + 1)}
                     style={pageButton}
                   >
-                    Next →
+                    {t("home.next")}
                   </button>
                 </div>
               </>

@@ -10,10 +10,14 @@ import StarRating from "../components/ui/StarRating";
 import ReportUserDialog from "../components/ReportUserDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { formatDate } from "../utils/dates";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 function UserReviews() {
+  const { t } = useTranslation();
   const { userId } = useParams();
   const navigate = useNavigate();
 
@@ -80,10 +84,10 @@ function UserReviews() {
     try {
       await api.post(`/blocks/${userId}`);
       setBlockedIds(prev => [...(prev || []), userId]);
-      setBlockMessage("Blocked. You won’t see each other’s rides.");
+      setBlockMessage(i18n.t("userReviews.blockedYouWontSeeEach"));
       setConfirmBlock(false);
     } catch (err) {
-      setBlockMessage(err.response?.data?.message || "Could not block. Please try again.");
+      setBlockMessage(err.response?.data?.message || i18n.t("userReviews.couldNotBlockPleaseTry"));
       setConfirmBlock(false);
     } finally {
       setBlockBusy(false);
@@ -95,9 +99,9 @@ function UserReviews() {
     try {
       await api.delete(`/blocks/${userId}`);
       setBlockedIds(prev => (prev || []).filter(id => id !== userId));
-      setBlockMessage("Unblocked.");
+      setBlockMessage(i18n.t("userReviews.unblocked"));
     } catch {
-      setBlockMessage("Could not unblock. Please try again.");
+      setBlockMessage(i18n.t("common.couldNotUnblockPleaseTry"));
     } finally {
       setBlockBusy(false);
     }
@@ -123,27 +127,27 @@ function UserReviews() {
         {notFound && (
           <Card style={emptyState}>
             <div style={emptyIcon}><Search size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-            <h2 style={cardTitle}>This profile couldn’t be found</h2>
-            <p style={emptyText}>The link may be wrong, or the account no longer exists.</p>
+            <h2 style={cardTitle}>{t("userReviews.thisProfileCouldntBeFound")}</h2>
+            <p style={emptyText}>{t("userReviews.theLinkMayBeWrong")}</p>
             <Button variant="secondary" icon={Search} onClick={() => navigate("/")}>
-              Back to search
+              {t("userReviews.backToSearch")}
             </Button>
           </Card>
         )}
 
-        {!notFound && !profile && <p style={mutedText}>Loading reviews…</p>}
+        {!notFound && !profile && <p style={mutedText}>{t("userReviews.loadingReviews")}</p>}
 
         {profile && (
           <>
             {/* PAGE INTRODUCTION */}
 
             <div>
-              <div style={eyebrow}>REVIEWS</div>
-              <h1 style={pageTitle}>{isMe ? "Your reviews" : `What people say about ${profile.name}`}</h1>
+              <div style={eyebrow}>{t("userReviews.reviewsLabel")}</div>
+              <h1 style={pageTitle}>{isMe ? t("userReviews.yourReviews") : t("userReviews.titleOther", { name: profile.name })}</h1>
               <p style={pageSubtitle}>
                 {isMe
-                  ? "Ratings and comments from people who shared a ride with you."
-                  : `Ratings and comments from people who shared a ride with ${profile.name}.`}
+                  ? t("userReviews.ratingsAndCommentsFromPeople")
+                  : t("userReviews.introOther", { name: profile.name })}
               </p>
             </div>
 
@@ -153,13 +157,13 @@ function UserReviews() {
 
               <div style={mainColumn}>
                 <Card style={{ gap: "20px" }}>
-                  <h2 style={cardTitle}>Reviews ({reviews.length})</h2>
+                  <h2 style={cardTitle}>{t("userReviews.count", { count: reviews.length })}</h2>
 
                   {reviews.length === 0 && (
                     <div style={emptyInline}>
                       <div style={emptyIcon}><Star size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-                      <h3 style={emptyTitle}>No reviews yet</h3>
-                      <p style={emptyText}>Reviews appear after completed rides.</p>
+                      <h3 style={emptyTitle}>{t("userReviews.noReviewsYet")}</h3>
+                      <p style={emptyText}>{t("userReviews.reviewsAppearAfterCompletedRides")}</p>
                     </div>
                   )}
 
@@ -170,9 +174,9 @@ function UserReviews() {
                       <div style={reviewTop}>
                         <div style={reviewer} onClick={() => navigate(`/users/${r.fromUserId}/reviews`)}>
                           <Avatar size={32} name={`${r.fromUserName} ${r.fromUserLastName}`} src={photo(r.fromUserProfilePictureUrl)} />
-                          <span style={strong}>{me && r.fromUserId === me.id ? "You" : `${r.fromUserName} ${r.fromUserLastName}`}</span>
+                          <span style={strong}>{me && r.fromUserId === me.id ? t("common.you") : `${r.fromUserName} ${r.fromUserLastName}`}</span>
                         </div>
-                        <span style={mutedSmall}>{new Date(r.createdAt).toLocaleDateString()}</span>
+                        <span style={mutedSmall}>{formatDate(new Date(r.createdAt))}</span>
                       </div>
 
                       <StarRating value={r.score} size={18} />
@@ -192,7 +196,7 @@ function UserReviews() {
                     <div style={{ minWidth: 0 }}>
                       <h2 style={cardTitle}>{fullName}</h2>
                       <div style={mutedText}>
-                        {[profile.gender, profile.age ? `${profile.age} years` : null].filter(Boolean).join(" · ")}
+                        {[profile.gender && t(`common.gender.${profile.gender.toLowerCase()}`), profile.age ? t("common.years", { count: profile.age }) : null].filter(Boolean).join(" · ")}
                       </div>
                     </div>
                   </div>
@@ -203,29 +207,29 @@ function UserReviews() {
                       <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                         <StarRating value={profile.averageRating} size={20} />
                         <span style={mutedSmall}>
-                          Based on {profile.totalRatings} {profile.totalRatings === 1 ? "rating" : "ratings"}
+                          {t("common.basedOn", { count: profile.totalRatings })}
                         </span>
                       </div>
                     </div>
                   ) : (
-                    <p style={mutedText}>No ratings yet.</p>
+                    <p style={mutedText}>{t("userReviews.noRatingsYet")}</p>
                   )}
 
                   <div style={stats}>
                     <div style={statTile}>
                       <span style={statValue}>{profile.driverCompletedRides ?? 0}</span>
-                      <span style={mutedSmall}>rides as driver</span>
+                      <span style={mutedSmall}>{t("common.ridesAsDriver")}</span>
                     </div>
                     <div style={statTile}>
                       <span style={statValue}>{profile.passengerCompletedRides ?? 0}</span>
-                      <span style={mutedSmall}>rides as passenger</span>
+                      <span style={mutedSmall}>{t("common.ridesAsPassenger")}</span>
                     </div>
                   </div>
                 </Card>
 
                 <div style={note}>
                   <HeartHandshake size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-                  <span>Reviews are left after completed rides. Keep it kind, honest, and about the ride.</span>
+                  <span>{t("userReviews.reviewsAreLeftAfterCompleted")}</span>
                 </div>
 
                 {canReport && (
@@ -238,11 +242,11 @@ function UserReviews() {
                         disabled={blockBusy}
                         onClick={() => { setBlockMessage(""); if (isBlocked) unblock(); else setConfirmBlock(true); }}
                       >
-                        <Ban size={15} strokeWidth={1.75} /> {isBlocked ? `Unblock ${profile.name}` : `Block ${profile.name}`}
+                        <Ban size={15} strokeWidth={1.75} /> {isBlocked ? t("userReviews.unblockName", { name: profile.name }) : t("userReviews.blockName", { name: profile.name })}
                       </button>
                     )}
                     <button type="button" className="rf-link" style={reportLink} onClick={() => setReporting(true)}>
-                      <Flag size={15} strokeWidth={1.75} /> Report {profile.name}
+                      <Flag size={15} strokeWidth={1.75} /> {t("common.reportUser", { name: profile.name })}
                     </button>
                   </div>
                 )}
@@ -258,9 +262,9 @@ function UserReviews() {
 
       <ConfirmDialog
         open={confirmBlock && !!profile}
-        title={`Block ${profile?.name ?? ""}?`}
-        description={`You won’t see each other’s rides in search, and you can’t end up in the same ride. Rides you already share aren’t affected. ${profile?.name ?? ""} won’t be told.`}
-        confirmLabel="Block"
+        title={t("userReviews.blockTitle", { name: profile?.name ?? "" })}
+        description={t("userReviews.blockText", { name: profile?.name ?? "" })}
+        confirmLabel={t("userReviews.block")}
         confirmVariant="danger"
         busy={blockBusy}
         onConfirm={block}

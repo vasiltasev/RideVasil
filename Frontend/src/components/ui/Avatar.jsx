@@ -1,5 +1,8 @@
+import { useTranslation } from "react-i18next";
+
 // Ride Fixer avatar (Figma "Avatar"): photo if src is given, otherwise initials
 export default function Avatar({ src, name = "", initials, size = 40, style }) {
+  const { t } = useTranslation();
   const letters = (initials ?? getInitials(name)) || "?";
   const fontSize = size >= 100 ? "30px" : size >= 40 ? "13px" : "12px";
 
@@ -9,7 +12,7 @@ export default function Avatar({ src, name = "", initials, size = 40, style }) {
       title={name || undefined}
     >
       {src
-        ? <img src={src} alt={name || "Profile picture"} style={image} />
+        ? <img src={src} alt={name || t("avatar.profilePicture")} style={image} />
         : letters}
     </span>
   );

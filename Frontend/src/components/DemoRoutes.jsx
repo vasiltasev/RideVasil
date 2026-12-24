@@ -2,10 +2,13 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import Card from "./ui/Card";
 import Button from "./ui/Button";
+import { useTranslation } from "react-i18next";
+import { cityLabel } from "../utils/cities";
 
 // On the search page while the demo is on: the routes that have rides every day.
 // Clicking one opens the search link the page already understands (see Home.jsx).
 export default function DemoRoutes({ routes }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const search = (r) => {
@@ -18,19 +21,19 @@ export default function DemoRoutes({ routes }) {
   return (
     <Card style={card}>
       <div>
-        <h2 style={title}>Routes with rides this week</h2>
+        <h2 style={title}>{t("demoRoutes.routesWithRidesThisWeek")}</h2>
         <p style={text}>
-          This is a demo with made-up rides, new ones every day. Pick a route to see them. Most drivers accept a seat request within seconds.
+          {t("demoRoutes.thisIsADemoWith")}
         </p>
       </div>
 
       <div style={list}>
         {routes.map(r => (
           <Button key={`${r.fromCityId}-${r.toCityId}`} variant="secondary" onClick={() => search(r)} style={chip}
-            aria-label={`${r.fromCityName} to ${r.toCityName}`}>
-            {r.fromCityName}
+            aria-label={t("demoRoutes.route", { from: cityLabel(r.fromCityName), to: cityLabel(r.toCityName) })}>
+            {cityLabel(r.fromCityName)}
             <ArrowRight size={14} strokeWidth={1.75} color="var(--rf-coral)" />
-            {r.toCityName}
+            {cityLabel(r.toCityName)}
           </Button>
         ))}
       </div>

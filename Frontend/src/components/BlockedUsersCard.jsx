@@ -5,11 +5,14 @@ import Avatar from "./ui/Avatar";
 import Button from "./ui/Button";
 import Card from "./ui/Card";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 // "Blocked users" card on Profile: who you blocked, with Unblock
 export default function BlockedUsersCard() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [blocks, setBlocks] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -28,7 +31,7 @@ export default function BlockedUsersCard() {
       await api.delete(`/blocks/${userId}`);
       setBlocks(prev => prev.filter(b => b.userId !== userId));
     } catch {
-      setError("Could not unblock. Please try again.");
+      setError(i18n.t("common.couldNotUnblockPleaseTry"));
     } finally {
       setBusyId(null);
     }
@@ -37,12 +40,12 @@ export default function BlockedUsersCard() {
   return (
     <Card style={{ gap: "16px" }}>
       <div>
-        <h2 style={title}>Blocked users</h2>
-        <p style={text}>You don’t see each other’s rides and can’t end up in the same ride. They aren’t told.</p>
+        <h2 style={title}>{t("blockedUsers.blockedUsers")}</h2>
+        <p style={text}>{t("blockedUsers.youDontSeeEachOthers")}</p>
       </div>
 
-      {blocks === null && <p style={text}>Loading…</p>}
-      {blocks?.length === 0 && <p style={text}>You haven’t blocked anyone.</p>}
+      {blocks === null && <p style={text}>{t("common.loading")}</p>}
+      {blocks?.length === 0 && <p style={text}>{t("blockedUsers.youHaventBlockedAnyone")}</p>}
 
       {blocks?.map(b => {
         const name = `${b.name} ${b.lastName}`.trim();
@@ -53,7 +56,7 @@ export default function BlockedUsersCard() {
               <span style={personName}>{name}</span>
             </button>
             <Button variant="secondary" disabled={busyId === b.userId} onClick={() => unblock(b.userId)} style={small}>
-              {busyId === b.userId ? "…" : "Unblock"}
+              {busyId === b.userId ? "…" : t("blockedUsers.unblock")}
             </Button>
           </div>
         );

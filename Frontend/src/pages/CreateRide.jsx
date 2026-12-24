@@ -9,10 +9,14 @@ import StatusBadge from "../components/ui/StatusBadge";
 import RouteMap from "../components/ui/RouteMap";
 import TextField from "../components/ui/TextField";
 import { LIMITS, MAX_SAVED_CARS, carLabel, departureDateLimits, departureError, externalPassengersErrors, firstError, rideDetailsErrors, samePlate, seatsError } from "../utils/validation";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
 
 const dateLimits = departureDateLimits();
 
 const CreateRide = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -141,8 +145,8 @@ const CreateRide = () => {
 
     const errors = {
       city: !form.fromCityId || !form.toCityId
-        ? "Please select both cities from the suggestions list."
-        : form.fromCityId === form.toCityId ? "From and To cities must be different" : "",
+        ? i18n.t("common.pleaseSelectBothCitiesFrom")
+        : form.fromCityId === form.toCityId ? i18n.t("createRide.fromAndToCitiesMust") : "",
       departureDate: departureError(form.departureDate, form.departureClock),
       availableSeats: seatsError(form.availableSeats),
       ...rideDetailsErrors(form),
@@ -158,7 +162,7 @@ const CreateRide = () => {
     // "Save this car to my profile" (only for a car entered by hand)
     const wantsToSaveCar = saveCar && carChoice === "manual";
     if (wantsToSaveCar && cars?.some(c => samePlate(c.licensePlate, form.licensePlate))) {
-      setError("You already saved a car with this license plate. Pick it from the list instead.");
+      setError(i18n.t("createRide.youAlreadySavedACar"));
       return;
     }
 
@@ -194,7 +198,7 @@ const CreateRide = () => {
       navigate("/my-rides");
     } catch (err) {
       console.error(err.response?.data || err.message);
-      setError(err.response?.data?.message || "Failed to create ride. Please try again.");
+      setError(err.response?.data?.message || i18n.t("createRide.failedToCreateRidePlease"));
     } finally {
       setSubmitting(false);
     }
@@ -209,7 +213,7 @@ const CreateRide = () => {
           onClick={() => onSelect(city)}
           style={suggestionItem}
         >
-          {city.name}
+          {cityLabel(city.name)}
         </div>
       ))}
     </div>
@@ -225,11 +229,11 @@ const CreateRide = () => {
 
         <div style={intro}>
           <div>
-            <div style={eyebrow}>MAKE ROOM FOR A SHARED JOURNEY</div>
-            <h1 style={pageTitle}>Create a ride</h1>
-            <p style={pageSubtitle}>Your route, your car, a little good company. Add the details below.</p>
+            <div style={eyebrow}>{t("createRide.makeRoomForASharedLabel")}</div>
+            <h1 style={pageTitle}>{t("createRide.createARide")}</h1>
+            <p style={pageSubtitle}>{t("createRide.yourRouteYourCarA")}</p>
           </div>
-          <StatusBadge tone="accent">New ride</StatusBadge>
+          <StatusBadge tone="accent">{t("createRide.newRide")}</StatusBadge>
         </div>
 
         <div className="rf-search-layout" style={layout}>
@@ -240,17 +244,17 @@ const CreateRide = () => {
 
             <Card>
               <div style={cardHeading}>
-                <h2 style={cardTitle}>Trip details</h2>
-                <span style={stepLabel}>01 / THE JOURNEY</span>
+                <h2 style={cardTitle}>{t("createRide.tripDetails")}</h2>
+                <span style={stepLabel}>{t("createRide.theJourneyLabel")}</span>
               </div>
 
               <div className="rf-field-row" style={row}>
                 <div style={cityField}>
                   <TextField
-                    label="From city"
+                    label={t("common.fromCity")}
                     icon={CircleDot}
-                    placeholder="Where are you leaving from?"
-                    value={fromCityInput}
+                    placeholder={t("createRide.whereAreYouLeavingFrom")}
+                    value={form.fromCityId ? cityLabel(fromCityInput) : fromCityInput}
                     onChange={handleFromCityChange}
                     autoComplete="off"
                     required
@@ -260,10 +264,10 @@ const CreateRide = () => {
 
                 <div style={cityField}>
                   <TextField
-                    label="To city"
+                    label={t("common.toCity")}
                     icon={MapPin}
-                    placeholder="Where are you going?"
-                    value={toCityInput}
+                    placeholder={t("createRide.whereAreYouGoing")}
+                    value={form.toCityId ? cityLabel(toCityInput) : toCityInput}
                     onChange={handleToCityChange}
                     autoComplete="off"
                     required
@@ -274,21 +278,21 @@ const CreateRide = () => {
               </div>
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Departure date" type="date" name="departureDate" min={dateLimits.min} max={dateLimits.max} value={form.departureDate} onChange={handleChange} required error={fieldErrors.departureDate} />
-                <TextField label="Departure time" type="time" name="departureClock" value={form.departureClock} onChange={handleChange} required />
+                <TextField label={t("createRide.departureDate")} type="date" name="departureDate" min={dateLimits.min} max={dateLimits.max} value={form.departureDate} onChange={handleChange} required error={fieldErrors.departureDate} />
+                <TextField label={t("createRide.departureTime")} type="time" name="departureClock" value={form.departureClock} onChange={handleChange} required />
               </div>
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Available seats" icon={Users} type="number" min="1" max={LIMITS.seatsMax} step="1" name="availableSeats" placeholder="1-8 seats" value={form.availableSeats} onChange={handleChange} required error={fieldErrors.availableSeats} />
-                <TextField label="Price per seat" type="number" min="1" max={LIMITS.priceMax} step="1" name="pricePerSeat" placeholder="MKD, up to 5000" value={form.pricePerSeat} onChange={handleChange} required error={fieldErrors.pricePerSeat} />
+                <TextField label={t("createRide.availableSeats")} icon={Users} type="number" min="1" max={LIMITS.seatsMax} step="1" name="availableSeats" placeholder={t("createRide.18Seats")} value={form.availableSeats} onChange={handleChange} required error={fieldErrors.availableSeats} />
+                <TextField label={t("common.pricePerSeat")} type="number" min="1" max={LIMITS.priceMax} step="1" name="pricePerSeat" placeholder={t("createRide.mkdUpTo5000")} value={form.pricePerSeat} onChange={handleChange} required error={fieldErrors.pricePerSeat} />
               </div>
 
               <label style={notesField}>
-                <span style={fieldLabel}>Notes · optional</span>
+                <span style={fieldLabel}>{t("createRide.notesOptional")}</span>
                 <textarea
                   className="rf-textarea"
                   name="notes"
-                  placeholder="Meeting point, luggage space, or anything your passengers should know…"
+                  placeholder={t("createRide.meetingPointLuggageSpaceOr")}
                   value={form.notes}
                   onChange={handleChange}
                   rows={3}
@@ -301,32 +305,32 @@ const CreateRide = () => {
 
             <Card>
               <div style={cardHeading}>
-                <h2 style={cardTitle}>Car details</h2>
-                <span style={stepLabel}>02 / YOUR WHEELS</span>
+                <h2 style={cardTitle}>{t("createRide.carDetails")}</h2>
+                <span style={stepLabel}>{t("createRide.yourWheelsLabel")}</span>
               </div>
 
               {cars?.length > 0 ? (
-                <TextField as="select" label="Car" value={carChoice} onChange={(e) => chooseCar(e.target.value)}>
+                <TextField as="select" label={t("common.car")} value={carChoice} onChange={(e) => chooseCar(e.target.value)}>
                   {cars.map(c => (
-                    <option key={c.id} value={c.id}>{carLabel(c)}{c.isDefault ? " (default)" : ""}</option>
+                    <option key={c.id} value={c.id}>{carLabel(c)}{c.isDefault ? ` (${t("createRide.default")})` : ""}</option>
                   ))}
-                  <option value="manual">Enter a car manually</option>
+                  <option value="manual">{t("createRide.enterACarManually")}</option>
                 </TextField>
               ) : cars && (
-                <p style={helperText}>Tip: save your cars in Profile → My cars to pick them here next time.</p>
+                <p style={helperText}>{t("createRide.tipSaveYourCarsIn")}</p>
               )}
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Car make" name="carMake" maxLength={LIMITS.carTextMax} placeholder="e.g. Volkswagen" value={form.carMake} onChange={handleChange} required error={fieldErrors.carMake} />
-                <TextField label="Car model" name="carModel" maxLength={LIMITS.carTextMax} placeholder="e.g. Golf" value={form.carModel} onChange={handleChange} required error={fieldErrors.carModel} />
+                <TextField label={t("common.carMake")} name="carMake" maxLength={LIMITS.carTextMax} placeholder={t("common.eGVolkswagen")} value={form.carMake} onChange={handleChange} required error={fieldErrors.carMake} />
+                <TextField label={t("common.carModel")} name="carModel" maxLength={LIMITS.carTextMax} placeholder={t("common.eGGolf")} value={form.carModel} onChange={handleChange} required error={fieldErrors.carModel} />
               </div>
 
               <div className="rf-field-row" style={row}>
-                <TextField label="Car year" type="number" min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} step="1" name="carYear" placeholder="YYYY" value={form.carYear} onChange={handleChange} required error={fieldErrors.carYear} />
-                <TextField label="Car color" name="carColor" maxLength={LIMITS.carColorMax} placeholder="Enter color" value={form.carColor} onChange={handleChange} required error={fieldErrors.carColor} />
+                <TextField label={t("common.carYear")} type="number" min={LIMITS.carYearMin} max={new Date().getFullYear() + 1} step="1" name="carYear" placeholder={t("common.yyyyLabel")} value={form.carYear} onChange={handleChange} required error={fieldErrors.carYear} />
+                <TextField label={t("common.carColor")} name="carColor" maxLength={LIMITS.carColorMax} placeholder={t("createRide.enterColor")} value={form.carColor} onChange={handleChange} required error={fieldErrors.carColor} />
               </div>
 
-              <TextField label="License plate" icon={CarFront} name="licensePlate" maxLength={LIMITS.plateMax} placeholder="e.g. SK 1234 AB" value={form.licensePlate} onChange={handleChange} required error={fieldErrors.licensePlate} />
+              <TextField label={t("common.licensePlate")} icon={CarFront} name="licensePlate" maxLength={LIMITS.plateMax} placeholder={t("common.eGSk1234Ab")} value={form.licensePlate} onChange={handleChange} required error={fieldErrors.licensePlate} />
 
               {carChoice === "manual" && cars && (
                 <label style={saveCarRow}>
@@ -338,25 +342,25 @@ const CreateRide = () => {
                     style={saveCarBox}
                   />
                   {cars.length >= MAX_SAVED_CARS
-                    ? `Save this car to my profile (you already have the maximum of ${MAX_SAVED_CARS})`
-                    : "Save this car to my profile"}
+                    ? t("createRide.saveCarFull", { max: MAX_SAVED_CARS })
+                    : t("createRide.saveThisCarToMy")}
                 </label>
               )}
             </Card>
 
             <Card>
               <div style={cardHeading}>
-                <h2 style={cardTitle}>Passengers without accounts</h2>
-                <span style={stepLabel}>03 / BRING YOUR PEOPLE</span>
+                <h2 style={cardTitle}>{t("common.passengersWithoutAccounts")}</h2>
+                <span style={stepLabel}>{t("createRide.bringYourPeopleLabel")}</span>
               </div>
 
-              <p style={helperText}>Already bringing someone along? Add their name so everyone knows who’s joining.</p>
+              <p style={helperText}>{t("createRide.alreadyBringingSomeoneAlongAdd")}</p>
 
               {externalPassengers.map((p, index) => (
                 <div key={index} className="rf-field-row" style={{ ...row, alignItems: "flex-end" }}>
                   <TextField
-                    label="First name"
-                    placeholder="First name"
+                    label={t("common.firstName")}
+                    placeholder={t("common.firstName")}
                     value={p.name}
                     onChange={(e) => updateExternalPassenger(index, "name", e.target.value)}
                     required
@@ -364,8 +368,8 @@ const CreateRide = () => {
                     error={fieldErrors[`${index}.name`]}
                   />
                   <TextField
-                    label="Last name"
-                    placeholder="Last name"
+                    label={t("common.lastName")}
+                    placeholder={t("common.lastName")}
                     value={p.lastName}
                     onChange={(e) => updateExternalPassenger(index, "lastName", e.target.value)}
                     required
@@ -378,22 +382,22 @@ const CreateRide = () => {
                     onClick={() => removeExternalPassenger(index)}
                     style={removeButton}
                   >
-                    Remove
+                    {t("common.remove")}
                   </button>
                 </div>
               ))}
 
               <Button variant="secondary" icon={Plus} onClick={addExternalPassenger} disabled={externalPassengers.length >= LIMITS.externalPassengersMax} style={{ alignSelf: "flex-start" }}>
-                Add passenger
+                {t("common.addPassenger")}
               </Button>
             </Card>
 
             {error && <div role="alert" style={errorBox}>{error}</div>}
 
             <div style={submitRow}>
-              <span style={mutedSmall}>Review your details before sharing your ride.</span>
+              <span style={mutedSmall}>{t("createRide.reviewYourDetailsBeforeSharing")}</span>
               <Button type="submit" icon={ArrowRight} disabled={submitting}>
-                {submitting ? "Creating…" : "Create ride"}
+                {submitting ? t("createRide.creating") : t("common.createRide")}
               </Button>
             </div>
 
@@ -404,20 +408,20 @@ const CreateRide = () => {
           <div style={sideColumn}>
 
             <RouteMap
-              from={form.fromCityId ? fromCityInput : "Your start"}
-              to={form.toCityId ? toCityInput : "Your destination"}
+              from={form.fromCityId ? cityLabel(fromCityInput) : t("createRide.yourStart")}
+              to={form.toCityId ? cityLabel(toCityInput) : t("createRide.yourDestination")}
             />
 
             <div style={tipsCard}>
-              <h2 style={cardTitle}>A good ride starts here</h2>
-              <div style={tip}><MapPin size={18} strokeWidth={1.5} color="var(--rf-coral)" /> Be clear about your meeting point.</div>
-              <div style={tip}><CarFront size={18} strokeWidth={1.5} color="var(--rf-coral)" /> Help passengers recognize your car.</div>
-              <div style={tip}><MessageCircle size={18} strokeWidth={1.5} color="var(--rf-coral)" /> Keep everyone in the loop in group chat.</div>
+              <h2 style={cardTitle}>{t("createRide.aGoodRideStartsHere")}</h2>
+              <div style={tip}><MapPin size={18} strokeWidth={1.5} color="var(--rf-coral)" /> {t("createRide.beClearAboutYourMeeting")}</div>
+              <div style={tip}><CarFront size={18} strokeWidth={1.5} color="var(--rf-coral)" /> {t("createRide.helpPassengersRecognizeYourCar")}</div>
+              <div style={tip}><MessageCircle size={18} strokeWidth={1.5} color="var(--rf-coral)" /> {t("createRide.keepEveryoneInTheLoop")}</div>
             </div>
 
             <div style={note}>
               <ShieldCheck size={18} strokeWidth={1.5} color="var(--rf-text-secondary)" style={{ flexShrink: 0 }} />
-              <span>You’re in control. Review seat requests and manage your passengers from Driver hub.</span>
+              <span>{t("createRide.youreInControlReviewSeat")}</span>
             </div>
 
           </div>

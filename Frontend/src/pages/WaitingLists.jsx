@@ -8,17 +8,22 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
 import { API_HOST } from "../config";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDayShort, formatTime } from "../utils/dates";
 
 const photo = (url) => (url ? `${API_HOST}${url}` : null);
 
 const formatDeparture = (value) => {
   const d = new Date(value);
-  return `${d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })} · ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  return `${formatDayShort(d)} · ${formatTime(d)}`;
 };
 
 // My journeys → Waiting lists: full rides I'm waiting for. When a seat opens, everyone waiting
 // is notified and the first to request it gets it.
 export default function WaitingLists() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -41,9 +46,9 @@ export default function WaitingLists() {
       await api.post("/RideRequests/request", { rideId });
       // they leave the waiting list once their request is in
       setItems(prev => prev.filter(i => i.rideId !== rideId));
-      setMessage("_page", "success", "Seat requested. The driver will confirm it. You can follow it in Sent requests.");
+      setMessage("_page", "success", i18n.t("waitingLists.seatRequestedTheDriverWill"));
     } catch (err) {
-      setMessage(rideId, "error", err.response?.data?.message || "The seat could not be requested.");
+      setMessage(rideId, "error", err.response?.data?.message || i18n.t("waitingLists.theSeatCouldNotBe"));
       load();
     } finally {
       setBusyId(null);
@@ -56,7 +61,7 @@ export default function WaitingLists() {
       await api.delete(`/rides/${rideId}/waitlist`);
       setItems(prev => prev.filter(i => i.rideId !== rideId));
     } catch {
-      setMessage(rideId, "error", "Could not leave the waiting list. Please try again.");
+      setMessage(rideId, "error", i18n.t("waitingLists.couldNotLeaveTheWaiting"));
     } finally {
       setBusyId(null);
     }
@@ -70,11 +75,10 @@ export default function WaitingLists() {
 
       <div className="rf-page" style={page}>
         <div>
-          <div style={eyebrow}>MY JOURNEYS</div>
-          <h1 style={pageTitle}>Waiting lists</h1>
+          <div style={eyebrow}>{t("common.myJourneysLabel")}</div>
+          <h1 style={pageTitle}>{t("navbar.waitingLists")}</h1>
           <p style={pageSubtitle}>
-            Full rides you’re waiting for. When a seat opens up, everyone waiting gets a notification and the first to
-            request it gets the seat.
+            {t("waitingLists.fullRidesYoureWaitingFor")}
           </p>
         </div>
 
@@ -82,19 +86,19 @@ export default function WaitingLists() {
           <div role="status" style={pageMessage.type === "error" ? errorBox : successBox}>
             {pageMessage.text}{" "}
             {pageMessage.type === "success" && (
-              <button type="button" className="rf-link" style={link} onClick={() => navigate("/my-requests")}>Open Sent requests</button>
+              <button type="button" className="rf-link" style={link} onClick={() => navigate("/my-requests")}>{t("waitingLists.openSentRequests")}</button>
             )}
           </div>
         )}
 
-        {items === null && <p style={mutedText}>Loading…</p>}
+        {items === null && <p style={mutedText}>{t("common.loading")}</p>}
 
         {items?.length === 0 && (
           <Card style={emptyState}>
             <div style={emptyIcon}><Hourglass size={24} strokeWidth={1.5} color="var(--rf-coral)" /></div>
-            <h2 style={cardTitle}>You’re not waiting for any ride</h2>
-            <p style={emptyText}>When a ride you want is full, choose “Join waiting list” in the search results.</p>
-            <Button icon={Search} onClick={() => navigate("/")}>Find a ride</Button>
+            <h2 style={cardTitle}>{t("waitingLists.youreNotWaitingForAny")}</h2>
+            <p style={emptyText}>{t("waitingLists.whenARideYouWant")}</p>
+            <Button icon={Search} onClick={() => navigate("/")}>{t("common.findRide")}</Button>
           </Card>
         )}
 
@@ -109,17 +113,17 @@ export default function WaitingLists() {
                 <Card key={item.rideId} style={{ gap: "16px" }}>
                   <div style={topRow}>
                     <div style={route}>
-                      {item.fromCityName} <ArrowRight size={18} strokeWidth={1.75} style={{ verticalAlign: "-3px" }} /> {item.toCityName}
+                      {cityLabel(item.fromCityName)} <ArrowRight size={18} strokeWidth={1.75} style={{ verticalAlign: "-3px" }} /> {cityLabel(item.toCityName)}
                     </div>
                     {seatFree
-                      ? <StatusBadge tone="success">A seat is free now</StatusBadge>
-                      : <StatusBadge tone="accent">#{item.position} of {item.waitingCount} in line</StatusBadge>}
+                      ? <StatusBadge tone="success">{t("waitingLists.aSeatIsFreeNow")}</StatusBadge>
+                      : <StatusBadge tone="accent">{t("waitingLists.position", { position: item.position, total: item.waitingCount })}</StatusBadge>}
                   </div>
 
                   <div style={facts}>
                     <span>{formatDeparture(item.departureTime)}</span>
                     <span style={dot}>·</span>
-                    <span>{item.pricePerSeat} MKD per seat</span>
+                    <span>{t("waitingLists.price", { price: item.pricePerSeat })}</span>
                     <span style={dot}>·</span>
                     <button type="button" className="rf-link" style={driverLink} onClick={() => navigate(`/users/${item.driverId}/reviews`)}>
                       <Avatar size={24} name={driverName} src={photo(item.driverProfilePictureUrl)} />
@@ -130,17 +134,17 @@ export default function WaitingLists() {
                   <div style={bottomRow}>
                     <span style={mutedText}>
                       {seatFree
-                        ? "Request it now. The first request gets the seat."
-                        : "The ride is full. We’ll notify you as soon as a seat opens up."}
+                        ? t("waitingLists.requestItNowTheFirst")
+                        : t("waitingLists.theRideIsFullWell")}
                     </span>
                     <div style={actions}>
                       {seatFree && (
                         <Button icon={ArrowUpRight} disabled={busyId === item.rideId} onClick={() => requestSeat(item.rideId)}>
-                          Request seat
+                          {t("common.requestSeat")}
                         </Button>
                       )}
                       <Button variant="secondary" icon={LogOut} disabled={busyId === item.rideId} onClick={() => leave(item.rideId)}>
-                        Leave waiting list
+                        {t("common.leaveWaitingList")}
                       </Button>
                     </div>
                   </div>

@@ -3,18 +3,24 @@ import { useNavigate } from "react-router-dom";
 import { Bell, BellRing } from "lucide-react";
 import api from "../api/axios";
 import Button from "./ui/Button";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
+import { cityLabel } from "../utils/cities";
+import { formatDayShort } from "../utils/dates";
 
 // "Notify me about new rides" under the search results. search = the route that was searched:
 // { fromCityId, toCityId, fromName, toName, date ("2026-11-14" or "") }.
 // The parent gives it a key per search, so it starts fresh for every new search.
 export default function RideAlertPrompt({ search }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [state, setState] = useState("idle"); // idle | saving | saved
   const [error, setError] = useState("");
 
   const dateLabel = search.date
-    ? new Date(`${search.date}T12:00:00`).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })
+    ? formatDayShort(new Date(`${search.date}T12:00:00`))
     : null;
+  const details = { from: cityLabel(search.fromName), to: cityLabel(search.toName), date: dateLabel };
 
   const save = async () => {
     setState("saving");
@@ -27,7 +33,7 @@ export default function RideAlertPrompt({ search }) {
       });
       setState("saved");
     } catch (err) {
-      setError(err.response?.data?.message || "The alert could not be saved. Please try again.");
+      setError(err.response?.data?.message || i18n.t("rideAlertPrompt.theAlertCouldNotBe"));
       setState("idle");
     }
   };
@@ -43,21 +49,19 @@ export default function RideAlertPrompt({ search }) {
       <div style={{ flex: "1 1 240px", minWidth: 0 }}>
         {state === "saved" ? (
           <>
-            <div style={strong}>Alert saved</div>
+            <div style={strong}>{t("rideAlertPrompt.alertSaved")}</div>
             <div style={muted}>
-              We’ll notify you when someone publishes a ride {search.fromName} → {search.toName}
-              {dateLabel ? ` on ${dateLabel}` : ""}.{" "}
+              {dateLabel ? t("rideAlertPrompt.savedOnDate", details) : t("rideAlertPrompt.saved", details)}{" "}
               <button type="button" className="rf-link" style={link} onClick={() => navigate("/ride-alerts")}>
-                Manage your alerts
+                {t("rideAlertPrompt.manageYourAlerts")}
               </button>
             </div>
           </>
         ) : (
           <>
-            <div style={strong}>Don’t see the right ride?</div>
+            <div style={strong}>{t("rideAlertPrompt.dontSeeTheRightRide")}</div>
             <div style={muted}>
-              Get a notification when someone publishes a ride {search.fromName} → {search.toName}
-              {dateLabel ? ` on ${dateLabel}` : " on any date"}.
+              {dateLabel ? t("rideAlertPrompt.offerOnDate", details) : t("rideAlertPrompt.offer", details)}
             </div>
           </>
         )}
@@ -66,7 +70,7 @@ export default function RideAlertPrompt({ search }) {
 
       {state !== "saved" && (
         <Button variant="secondary" icon={Bell} onClick={save} disabled={state === "saving"} style={{ flexShrink: 0 }}>
-          {state === "saving" ? "Saving…" : "Notify me about new rides"}
+          {state === "saving" ? t("common.saving") : t("rideAlertPrompt.notifyMeAboutNewRides")}
         </Button>
       )}
     </div>

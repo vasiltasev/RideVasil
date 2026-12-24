@@ -3,13 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Mail, Phone, User, UserPlus } from "lucide-react";
 import api from "../api/axios";
 import AuthWelcomePanel from "../components/AuthWelcomePanel";
+import LanguageSwitch from "../components/LanguageSwitch";
 import Button from "../components/ui/Button";
 import TextField from "../components/ui/TextField";
 import { LIMITS, birthDateError, birthDateLimits, emailError, firstError, nameError, passwordError, phoneError } from "../utils/validation";
+import { Trans, useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 const birthLimits = birthDateLimits();
 
 function Register() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -40,18 +44,18 @@ function Register() {
     setError("");
 
     const errors = {
-      name: nameError(form.name, "First name"),
-      lastName: nameError(form.lastName, "Last name"),
+      name: nameError(form.name, i18n.t("common.firstName")),
+      lastName: nameError(form.lastName, i18n.t("common.lastName")),
       email: emailError(form.email),
       password: passwordError(form.password),
       phone: phoneError(form.phone),
-      gender: form.gender === "" ? "Please choose a gender" : "",
+      gender: form.gender === "" ? i18n.t("register.pleaseChooseAGender") : "",
       dateOfBirth: birthDateError(form.dateOfBirth)
     };
     setFieldErrors(errors);
 
     if (firstError(errors)) {
-      setError("Please fix the highlighted fields.");
+      setError(i18n.t("register.pleaseFixTheHighlightedFields"));
       return;
     }
 
@@ -64,9 +68,9 @@ function Register() {
       navigate("/login", { state: { registered: true, email: form.email.trim() } });
     } catch (err) {
       if (err.response?.status === 400) {
-        setError(err.response.data.message || "Invalid data");
+        setError(err.response.data.message || i18n.t("register.invalidData"));
       } else {
-        setError("Registration failed");
+        setError(i18n.t("register.registrationFailed"));
       }
     }
   };
@@ -80,49 +84,50 @@ function Register() {
       <div className="rf-auth-form-area" style={formArea}>
 
         <div style={loginPrompt}>
-          <span>Already have an account?</span>
+          <LanguageSwitch />
+          <span className="rf-hide-small" style={{ marginLeft: "10px" }}>{t("register.alreadyHaveAnAccount")}</span>
           <button
             type="button"
             className="rf-link"
             onClick={() => navigate("/login")}
             style={{ ...linkButton, color: "#A0522D" }}
           >
-            Log in ↗
+            {t("register.logIn")}
           </button>
         </div>
 
         <form onSubmit={handleRegister} style={registerForm} noValidate>
 
           <div>
-            <div style={overline}>JOIN RIDE FIXER</div>
-            <h1 style={formTitle}>Create your account.</h1>
-            <p style={formSubtitle}>Sign up to find a ride or share your next journey.</p>
+            <div style={overline}>{t("register.joinRideFixerLabel")}</div>
+            <h1 style={formTitle}>{t("register.createYourAccount")}</h1>
+            <p style={formSubtitle}>{t("register.signUpToFindA")}</p>
           </div>
 
           <div style={fields}>
 
             <div className="rf-field-row" style={fieldRow}>
               <TextField
-                label="First name"
+                label={t("common.firstName")}
                 icon={User}
                 type="text"
                 name="name"
                 maxLength={LIMITS.nameMax}
                 error={fieldErrors.name}
-                placeholder="Your first name"
+                placeholder={t("register.yourFirstName")}
                 value={form.name}
                 onChange={handleChange}
                 required
               />
 
               <TextField
-                label="Last name"
+                label={t("common.lastName")}
                 icon={User}
                 type="text"
                 name="lastName"
                 maxLength={LIMITS.nameMax}
                 error={fieldErrors.lastName}
-                placeholder="Your last name"
+                placeholder={t("register.yourLastName")}
                 value={form.lastName}
                 onChange={handleChange}
                 required
@@ -130,7 +135,7 @@ function Register() {
             </div>
 
             <TextField
-              label="Email address"
+              label={t("common.emailAddress")}
               icon={Mail}
               type="email"
               name="email"
@@ -143,12 +148,12 @@ function Register() {
             />
 
             <TextField
-              label="Password"
+              label={t("common.password")}
               type={showPassword ? "text" : "password"}
               name="password"
               maxLength={LIMITS.passwordMax}
               error={fieldErrors.password}
-              placeholder="8+ characters, a letter and a number"
+              placeholder={t("common.8PlusCharactersALetter")}
               value={form.password}
               onChange={handleChange}
               required
@@ -157,7 +162,7 @@ function Register() {
                   type="button"
                   className="rf-icon-button"
                   onClick={() => setShowPassword(s => !s)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
                   style={iconButton}
                 >
                   {showPassword
@@ -168,7 +173,7 @@ function Register() {
             />
 
             <TextField
-              label="Phone number"
+              label={t("register.phoneNumber")}
               icon={Phone}
               type="text"
               name="phone"
@@ -183,20 +188,20 @@ function Register() {
             <div className="rf-field-row" style={fieldRow}>
               <TextField
                 as="select"
-                label="Gender"
+                label={t("register.gender")}
                 name="gender"
                 error={fieldErrors.gender}
                 value={form.gender}
                 onChange={handleChange}
                 required
               >
-                <option value="">Select gender</option>
-                <option value="0">Male</option>
-                <option value="1">Female</option>
+                <option value="">{t("register.selectGender")}</option>
+                <option value="0">{t("register.male")}</option>
+                <option value="1">{t("register.female")}</option>
               </TextField>
 
               <TextField
-                label="Date of birth"
+                label={t("register.dateOfBirth")}
                 type="date"
                 name="dateOfBirth"
                 min={birthLimits.min}
@@ -211,16 +216,19 @@ function Register() {
           </div>
 
           <Button type="submit" icon={UserPlus} fullWidth style={{ marginTop: "26px" }}>
-            Create account
+            {t("register.createAccount")}
           </Button>
 
           {error && <div role="alert" style={errorBox}>{error}</div>}
 
           <p style={terms}>
-            By creating an account, you agree to our{" "}
-            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/terms")}>Terms of service</button>
-            {" "}and{" "}
-            <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/privacy")}>Privacy policy</button>.
+            <Trans
+              i18nKey="register.terms"
+              components={{
+                terms: <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/terms")} />,
+                privacy: <button type="button" className="rf-link" style={termsLink} onClick={() => navigate("/privacy")} />
+              }}
+            />
           </p>
 
         </form>
@@ -244,7 +252,7 @@ const pageContainer = {
   padding: "24px",
   background: "#F5F5DC",
   color: "#32251F",
-  fontFamily: "'Lato', system-ui, sans-serif"
+  fontFamily: "var(--rf-font)"
 };
 
 

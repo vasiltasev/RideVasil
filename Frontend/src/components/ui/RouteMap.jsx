@@ -1,5 +1,8 @@
+import { useTranslation } from "react-i18next";
+
 // Decorative route card (Figma "Route map"); labels live inside the SVG so they scale with it
 export default function RouteMap({ from, to, style }) {
+  const { t } = useTranslation();
   return (
     <div style={{ ...mapCard, ...style }}>
       <svg viewBox="0 0 480 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ display: "block" }}>
@@ -11,7 +14,7 @@ export default function RouteMap({ from, to, style }) {
         <circle cx="326" cy="58" r="7" fill="#E35336" />
         <text x="30" y="190" style={label}>{from}</text>
         <text x="300" y="38" style={label}>{to}</text>
-        <text x="452" y="210" textAnchor="end" style={note}>THE ROAD, SHARED.</text>
+        <text x="452" y="210" textAnchor="end" style={note}>{t("routeMap.theRoadSharedLabel")}</text>
       </svg>
     </div>
   );

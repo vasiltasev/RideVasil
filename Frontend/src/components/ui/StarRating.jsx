@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Star } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 // Ride Fixer star rating. With onChange it is a clickable 1–5 picker (Figma rating buttons);
 // without onChange it just shows the value as small stars.
-export default function StarRating({ value = 0, onChange, size, label = "Rating" }) {
+export default function StarRating({ value = 0, onChange, size, label }) {
+  const { t } = useTranslation();
   const [hover, setHover] = useState(0);
   const interactive = typeof onChange === "function";
   const shown = interactive && hover ? hover : value;
@@ -11,7 +13,7 @@ export default function StarRating({ value = 0, onChange, size, label = "Rating"
   if (!interactive) {
     const s = size ?? 16;
     return (
-      <span style={readOnlyRow} aria-label={`${value} out of 5 stars`}>
+      <span style={readOnlyRow} aria-label={t("starRating.outOf5", { value })}>
         {[1, 2, 3, 4, 5].map(i => (
           <Star
             key={i}
@@ -26,7 +28,7 @@ export default function StarRating({ value = 0, onChange, size, label = "Rating"
   }
 
   return (
-    <div role="radiogroup" aria-label={label} style={pickerRow} onMouseLeave={() => setHover(0)}>
+    <div role="radiogroup" aria-label={label ?? t("starRating.label")} style={pickerRow} onMouseLeave={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map(i => {
         const on = i <= shown;
         return (
@@ -35,7 +37,7 @@ export default function StarRating({ value = 0, onChange, size, label = "Rating"
             type="button"
             role="radio"
             aria-checked={value === i}
-            aria-label={`${i} ${i === 1 ? "star" : "stars"}`}
+            aria-label={t("starRating.stars", { count: i })}
             onClick={() => onChange(i)}
             onMouseEnter={() => setHover(i)}
             style={{

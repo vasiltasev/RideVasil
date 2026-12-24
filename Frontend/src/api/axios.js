@@ -1,5 +1,6 @@
 import axios from "axios";
 import { API_URL } from "../config";
+import i18n from "../i18n";
 
 
 const api = axios.create({
@@ -10,6 +11,15 @@ const api = axios.create({
 const authClient = axios.create({
   baseURL: API_URL
 });
+
+// the backend answers with errors and notifications in the chosen language
+const sendLanguage = (config) => {
+  config.headers["Accept-Language"] = i18n.language;
+  return config;
+};
+
+api.interceptors.request.use(sendLanguage);
+authClient.interceptors.request.use(sendLanguage);
 
 // Attach JWT automatically
 api.interceptors.request.use((config) => {
