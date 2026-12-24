@@ -32,12 +32,17 @@ export default function DemoAccess({ onLogin }) {
     const timer = setTimeout(() => setWaking(true), WAKE_MESSAGE_AFTER);
 
     api.get("/demo")
-      .then(res => { if (active) setDemo(res.data); })
-      .catch(err => console.error("DEMO INFO ERROR", err))
-      .finally(() => {
-        clearTimeout(timer);
-        if (active) setWaking(false);
-      });
+      .then(res => {
+        if (!active) return;
+        setDemo(res.data);
+        setWaking(false);
+      })
+      .catch(err => {
+        console.error("DEMO INFO ERROR", err);
+        // keep the message: it tells the visitor to refresh the page
+        if (active) setWaking(true);
+      })
+      .finally(() => clearTimeout(timer));
 
     return () => {
       active = false;

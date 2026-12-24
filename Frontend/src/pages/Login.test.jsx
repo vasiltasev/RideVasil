@@ -117,9 +117,16 @@ describe("the demo on the login page", () => {
     }));
     open();
 
-    expect(await screen.findByText(/Waking up the server/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText(/The server is waking up/, {}, { timeout: 4000 })).toBeInTheDocument();
     answer();
-    await waitFor(() => expect(screen.queryByText(/Waking up the server/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/The server is waking up/)).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /continue as/i })).not.toBeInTheDocument();   // the demo is off
+  });
+
+  it("keeps telling the visitor to refresh when the server doesn't answer", async () => {
+    server.use(http.get(`${API}/demo`, () => apiError(503, "Unavailable")));
+    open();
+
+    expect(await screen.findByText(/refresh the page after 30 seconds/)).toBeInTheDocument();
   });
 });

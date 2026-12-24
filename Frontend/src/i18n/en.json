@@ -148,7 +148,7 @@
   "demoAccess": {
     "intro": "No sign-up needed. There are rides every day between {{hub}} and {{cities}}.",
     "continueAs": "Continue as {{name}}",
-    "wakingUpTheServerThe": "Waking up the server. The first visit can take about 30 seconds.",
+    "wakingUpTheServerThe": "The server is waking up. If the demo buttons don't appear, refresh the page after 30 seconds.",
     "demo": "Demo",
     "justLookingAroundTryThe": "Just looking around? Try the demo",
     "anaAndMarkoShareA": "Ana and Marko share a ride. Open the second account in a private window to see chat and notifications arrive live."
